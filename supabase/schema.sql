@@ -90,6 +90,11 @@ create table if not exists public.content (
 );
 -- Private: never exposed through the API (not in an exposed schema)
 create schema if not exists private;
+-- deleting a user must not fail because they referred someone
+alter table public.orders drop constraint if exists orders_ref_user_id_fkey,
+  add constraint orders_ref_user_id_fkey foreign key (ref_user_id) references public.profiles(id) on delete set null;
+alter table public.profiles drop constraint if exists profiles_referred_by_fkey,
+  add constraint profiles_referred_by_fkey foreign key (referred_by) references public.profiles(id) on delete set null;
 create table if not exists private.secrets (key text primary key, value text);
 revoke all on schema private from anon, authenticated;
 
