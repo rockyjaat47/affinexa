@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Affinexa</title>
+<script>
+  // Pages use #/ routes. Send /admin, /login, /user/dashboard ... to /#/admin etc.
+  var p = location.pathname.replace(/^\/+|\/+$/g, '');
+  location.replace('/' + (p ? '#/' + p + location.search : '') + (p ? '' : location.hash));
+</script></head><body></body></html>
