@@ -19,7 +19,8 @@ export async function home() {
     <h1>Learn Skills Today,<br>Build Your <span class="acc">Income</span> Tomorrow</h1>
     <p class="lead">Step-by-step digital skill programs in marketing, communication, finance and tech. Learn at your own pace, build real work, and grow from anywhere.</p>
     <div class="ctas"><a class="btn" href="#/checkout">Start Learning Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="javascript:document.getElementById('packages').scrollIntoView({behavior:'smooth'})">View Courses</a></div></div>
-  <div class="hero-art"><div class="panel-o"></div><div class="big"><div class="disc"><i data-lucide="graduation-cap"></i></div></div>
+  <div class="hero-art"><div class="panel-o"></div><div class="big">${st.hero_image ? `<div class="disc photo"><img src="${e(st.hero_image)}" alt="${e(st.teacher_name || 'Mentor')}" loading="eager"></div>` : '<div class="disc"><i data-lucide="graduation-cap"></i></div>'}</div>
+    ${st.hero_image && st.teacher_name ? `<div class="teacher-tag"><b>${e(st.teacher_name)}</b>${e(st.teacher_role || 'Lead Mentor')}</div>` : ''}
     <div class="tile t1"><i data-lucide="palette"></i></div><div class="tile t2"><i data-lucide="instagram"></i></div><div class="tile t3"><i data-lucide="youtube"></i></div>
     <div class="tile t4"><i data-lucide="bar-chart-3"></i></div><div class="tile t5"><i data-lucide="code-2"></i></div><div class="tile t6"><i data-lucide="bot"></i></div>
     <div class="mini m1"><span class="muted">Courses</span><b class="acc">${stats.courses}+</b></div><div class="mini m2"><span class="muted">Access</span><b>Lifetime</b></div></div>

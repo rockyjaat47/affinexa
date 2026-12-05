@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg } from './core.js';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen } from './core.js';
 
 const U = (html, after) => ({ layout: 'user', html, after });
 const wallet = async () => { const w = await q(sb.rpc('wallet')); return { ...w, available: w.earned - w.withdrawn - w.pending }; };
@@ -44,20 +44,39 @@ export async function dashboard(_, query) {
 
 // ---------------- Affiliate links ----------------
 export function links() {
-  const me = S.me, st = S.settings;
-  const wa = encodeURIComponent(`Learn practical skills with ${st.site_name}: ${refLink()}`);
+  const me = S.me;
+  const shareRow = (url, label) => {
+    const txt = `${S.settings.site_name || 'Affinexa'} — ${label}. Join using my link: ${url}`;
+    const t = encodeURIComponent(txt), u = encodeURIComponent(url);
+    return `<div class="share">
+      <a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${t}"><i data-lucide="message-circle"></i>WhatsApp</a>
+      <a class="tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${u}&text=${encodeURIComponent(label)}"><i data-lucide="send"></i>Telegram</a>
+      <a class="fb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}"><i data-lucide="facebook"></i>Facebook</a>
+      <a class="xx" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${t}"><i data-lucide="twitter"></i>X</a>
+      <a href="mailto:?subject=${encodeURIComponent(label)}&body=${t}"><i data-lucide="mail"></i>Email</a>
+      <a href="sms:?&body=${t}"><i data-lucide="message-square"></i>SMS</a>
+      <button type="button" data-share="${e(url)}" data-title="${e(label)}"><i data-lucide="share-2"></i>More apps</button></div>`;
+  };
   return U(`<h1>Affiliate Link</h1><p class="muted">Share your code or links and earn commission on every successful referral.</p>
   <div class="code-box"><div><span class="small" style="letter-spacing:.14em;font-weight:600">YOUR REFERRAL CODE</span><div class="code">${e(me.ref_code)}</div></div>
     <div class="row"><input type="hidden" id="code" value="${e(me.ref_code)}"><button class="btn sm" data-copy="code"><i data-lucide="copy"></i>Copy Code</button>
-    <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${wa}"><i data-lucide="share-2"></i>Share</a></div></div>
+    <button class="btn sm" type="button" data-share="${e(refLink())}" data-title="Join ${e(S.settings.site_name)}"><i data-lucide="share-2"></i>Share</button></div></div>
   <h3 style="margin:28px 0 12px">Common Link</h3>
   <div class="link-card"><div class="l"><div class="sw" style="background:var(--grad);display:grid;place-items:center;color:#fff"><i data-lucide="globe"></i></div><div><b>Universal Referral Link</b><div class="small muted">Works for any package the customer chooses</div></div></div>
-    <div class="copy"><input id="uni" readonly value="${e(refLink())}"><button class="btn sm" data-copy="uni"><i data-lucide="copy"></i>Copy Link</button></div></div>
+    <div class="copy"><input id="uni" readonly value="${e(refLink())}"><button class="btn sm" data-copy="uni"><i data-lucide="copy"></i>Copy Link</button></div>
+    ${shareRow(refLink(), 'Learn practical skills online')}</div>
   <h3 style="margin:28px 0 12px">Package Links <span class="badge">${activePackages().length}</span></h3>
   <div style="display:grid;gap:12px">${activePackages().map((p) => `<div class="link-card"><div class="l"><div class="sw banner ${bclass(p)}" style="aspect-ratio:1;padding:0;display:grid;place-items:center"><i data-lucide="${picon(p)}" style="position:relative;z-index:1"></i></div>
     <div><b>${e(p.name)} Package</b><div class="small muted">Direct package link · you earn <span class="acc">${inr(p.commission)}</span></div></div></div>
-    <div class="copy"><input id="l${p.id}" readonly value="${e(refLink(p.id))}"><button class="btn sm" data-copy="l${p.id}"><i data-lucide="copy"></i>Copy Link</button></div></div>`).join('')}</div>
-  <p class="small muted" style="margin-top:16px">Commission is paid only on sales made directly through your own links.</p>`);
+    <div class="copy"><input id="l${p.id}" readonly value="${e(refLink(p.id))}"><button class="btn sm" data-copy="l${p.id}"><i data-lucide="copy"></i>Copy Link</button></div>
+    ${shareRow(refLink(p.id), `${p.name} Package — ${inr(p.price)}`)}</div>`).join('')}</div>
+  <p class="small muted" style="margin-top:16px">Commission is paid only on sales made directly through your own links.</p>`, () => {
+    document.querySelectorAll('[data-share]').forEach((b) => (b.onclick = async () => {
+      const url = b.dataset.share, title = b.dataset.title;
+      if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch { /* closed */ } return; }
+      await navigator.clipboard.writeText(url); toast('Link copied — paste it in any app (Instagram, etc.).');
+    }));
+  });
 }
 
 // ---------------- Courses ----------------
@@ -106,15 +125,29 @@ export async function upgrade() {
 }
 
 // ---------------- Team / referrals / leaderboard ----------------
-const waLink = (ph) => (ph ? `<a class="btn sm green" target="_blank" rel="noopener" href="https://wa.me/91${e(String(ph).replace(/\D/g, '').slice(-10))}">WhatsApp</a>` : '');
+const waLink = (ph) => (ph ? `<a class="btn sm green" target="_blank" rel="noopener" href="https://wa.me/91${e(String(ph).replace(/\D/g, '').slice(-10))}"><i data-lucide="message-circle"></i>WhatsApp</a>` : '');
+const callLink = (ph) => (ph ? `<a class="btn sm ghost" href="tel:+91${e(String(ph).replace(/\D/g, '').slice(-10))}"><i data-lucide="phone"></i>Call</a>` : '');
+const isOnline = (ts) => ts && Date.now() - new Date(ts).getTime() < 5 * 60e3;
 export async function team(_, query) {
-  const qs = (query.get('q') || '').toLowerCase();
-  const rows = (await q(sb.rpc('my_referrals'))).filter((r) => r.status !== 'pending' && (!qs || (r.name + r.email).toLowerCase().includes(qs)));
-  return U(`<h1>My Team <span class="badge">${rows.length}</span></h1><p class="muted">Everyone who joined using your referral.</p>
-  <form class="row" id="f-s" style="margin-bottom:14px"><input name="q" value="${e(qs)}" placeholder="Search name or email" style="max-width:320px"><button class="btn sm">Search</button></form>
-  ${!rows.length ? empty('users', 'Nobody yet. Share your affiliate links!') : `<div class="tbl"><table><tr><th>Name</th><th>Email</th><th>Package</th><th>Joined</th><th>Status</th><th></th></tr>
-  ${rows.map((t) => `<tr><td><b>${e(t.name)}</b></td><td>${e(t.email)}</td><td>${e(t.pkg)}</td><td>${dt(t.created_at, false)}</td><td><span class="badge ${t.status}">${t.status}</span></td><td>${waLink(t.phone)}</td></tr>`).join('')}</table></div>`}`,
-  () => onSubmit('#f-s', async (d) => go('#/user/my-team?q=' + encodeURIComponent(d.q))));
+  const qs = (query.get('q') || '').toLowerCase(), f = ['active', 'pending', 'online'].includes(query.get('f')) ? query.get('f') : 'all';
+  const all = await q(sb.rpc('my_referrals'));
+  const rows = all.filter((r) => (f === 'all' || (f === 'online' ? isOnline(r.last_seen) : r.status === f))
+    && (!qs || [r.name, r.email, r.phone, r.ref_code].join(' ').toLowerCase().includes(qs)));
+  const tab = (k, l, n) => `<a class="${f === k ? 'on' : ''}" href="#/user/my-team?f=${k}${qs ? '&q=' + encodeURIComponent(qs) : ''}">${l} (${n})</a>`;
+  return U(`<h1>My Team <span class="badge">${all.length}</span></h1><p class="muted">Everyone who joined using your referral link or code.</p>
+  <div class="grid g4" style="margin-bottom:18px">${stat('s2', all.length, 'Total members')}${stat('s4', all.filter((r) => r.status === 'active').length, 'Active (paid)')}
+    ${stat('s3', all.filter((r) => r.status === 'pending').length, 'Not paid yet')}${stat('s1', all.filter((r) => isOnline(r.last_seen)).length, 'Online now')}</div>
+  <div class="row between" style="flex-wrap:wrap;gap:10px;margin-bottom:14px"><div class="tabs" style="margin:0">${tab('all', 'All', all.length)}${tab('active', 'Active', all.filter((r) => r.status === 'active').length)}
+    ${tab('pending', 'Not paid', all.filter((r) => r.status === 'pending').length)}${tab('online', 'Online', all.filter((r) => isOnline(r.last_seen)).length)}</div>
+  <form class="row" id="f-s"><input name="q" value="${e(qs)}" placeholder="Search name, ID, phone or email" style="max-width:280px"><button class="btn sm">Search</button></form></div>
+  ${!rows.length ? empty('users', all.length ? 'No members match this filter.' : 'Nobody yet. Share your <a href="#/user/affiliate-links">affiliate links</a>!') : `<div class="tbl"><table>
+  <tr><th>Member</th><th>Contact</th><th>Package</th><th>Joined</th><th>Activated</th><th>Status</th><th>Online</th><th class="right">You earned</th><th></th></tr>
+  ${rows.map((t) => `<tr><td><b>${e(t.name || '—')}</b><div class="small muted">ID: ${e(t.ref_code)}</div></td>
+    <td class="small">${e(t.phone || '—')}<br>${e(t.email)}</td><td>${t.status === 'pending' ? '<span class="muted">—</span>' : e(t.pkg)}</td>
+    <td class="small">${dt(t.created_at, false)}</td><td class="small">${t.activated_at ? dt(t.activated_at, false) : '—'}</td>
+    <td><span class="badge ${t.status}">${t.status === 'pending' ? 'Not paid' : t.status}</span></td><td>${seen(t.last_seen)}</td>
+    <td class="right acc"><b>${inr(t.earned)}</b></td><td><div class="tm-actions">${waLink(t.phone)}${callLink(t.phone)}</div></td></tr>`).join('')}</table></div>`}`,
+  () => onSubmit('#f-s', async (d) => go(`#/user/my-team?f=${f}&q=` + encodeURIComponent(d.q))));
 }
 export async function referrals() {
   const rows = await q(sb.rpc('my_referrals'));
@@ -172,18 +205,36 @@ export async function walletHistory() {
 }
 
 // ---------------- Profile ----------------
-export function profile() {
+export async function profile() {
   const me = S.me;
+  const sp = (await q(sb.rpc('my_sponsor')))[0];
   const f = (n, l, ph = '') => `<label>${l}</label><input name="${n}" value="${e(me[n])}" placeholder="${ph}">`;
-  return U(`<h1>My Profile</h1><div class="grid g2">
-  <form class="card" id="f-prof"><h3 style="margin-top:0">Details</h3>${f('name', 'Name')}<label>Email</label><input value="${e(me.email)}" disabled>${f('phone', 'Mobile')}
+  const ph10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+  const payTo = me.upi_id ? 'UPI ' + e(me.upi_id) : me.account_no ? `${e(me.bank_name)} A/C ${e(me.account_no)}` : '<span class="muted">Not set</span>';
+  return U(`<h1>My Profile</h1>
+  <div class="grid g2" style="margin-bottom:20px">
+  <div class="card"><div class="row" style="gap:14px;margin-bottom:18px"><div class="pav-sm">${e((me.name || '?')[0].toUpperCase())}</div>
+    <div><h3 style="margin:0">${e(me.name)}</h3><span class="online">Online</span></div></div>
+    <dl class="kv"><dt>Member ID</dt><dd>${e(me.ref_code)}</dd><dt>Package</dt><dd>${e(S.myPkg?.name || '—')}</dd>
+      <dt>Status</dt><dd><span class="badge ${me.status}">${me.status}</span></dd><dt>Email</dt><dd>${e(me.email)}</dd>
+      <dt>Mobile</dt><dd>${e(me.phone || '—')}</dd><dt>Joined on</dt><dd>${dt(me.created_at, false)}</dd><dt>Payout to</dt><dd>${payTo}</dd></dl></div>
+  <div class="card"><h3 style="margin-top:0">My Sponsor</h3>
+    ${sp ? `<div class="row" style="gap:14px;margin-bottom:18px"><div class="pav-sm">${e((sp.name || '?')[0].toUpperCase())}</div>
+      <div><b style="font-size:17px">${e(sp.name)}</b><div>${seen(sp.last_seen)}</div></div></div>
+      <dl class="kv"><dt>Sponsor ID</dt><dd>${e(sp.ref_code)}</dd><dt>Package</dt><dd>${e(sp.pkg || '—')}</dd>
+        <dt>Mobile</dt><dd>${e(sp.phone || '—')}</dd><dt>Email</dt><dd>${e(sp.email)}</dd></dl>
+      ${sp.phone ? `<div class="row" style="margin-top:16px"><a class="btn sm green" target="_blank" rel="noopener" href="https://wa.me/91${ph10(sp.phone)}"><i data-lucide="message-circle"></i>WhatsApp</a>
+        <a class="btn sm ghost" href="tel:+91${ph10(sp.phone)}"><i data-lucide="phone"></i>Call</a></div>` : ''}`
+    : '<p class="muted" style="margin:0">You joined directly, without a sponsor.</p>'}</div></div>
+  <div class="grid g2">
+  <form class="card" id="f-prof"><h3 style="margin-top:0">Edit details</h3>${f('name', 'Name')}<label>Email</label><input value="${e(me.email)}" disabled>${f('phone', 'Mobile')}
     <h3>Payout details</h3><p class="small muted">Withdrawals go to UPI if set, otherwise bank.</p>${f('upi_id', 'UPI ID', 'name@upi')}${f('bank_name', 'Bank name')}${f('account_no', 'Account number')}${f('ifsc', 'IFSC')}
     <button class="btn" style="margin-top:16px">Save</button></form>
   <form class="card" id="f-pw" style="align-self:start"><h3 style="margin-top:0">Change password</h3><label>New password</label><input name="next" type="password" minlength="6" required autocomplete="new-password">
     <button class="btn" style="margin-top:16px">Change</button></form></div>`, () => {
     onSubmit('#f-prof', async (d) => {
       await q(sb.from('profiles').update({ name: d.name.trim() || me.name, phone: d.phone.trim(), upi_id: d.upi_id.trim(), bank_name: d.bank_name.trim(), account_no: d.account_no.trim(), ifsc: d.ifsc.trim().toUpperCase() }).eq('id', me.id));
-      await loadMe(); toast('Profile saved.');
+      await loadMe(); toast('Profile saved.'); go('#/user/profile');
     });
     onSubmit('#f-pw', async (d, form) => { await q(sb.auth.updateUser({ password: d.next })); form.reset(); toast('Password changed.'); });
   });

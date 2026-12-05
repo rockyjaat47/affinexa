@@ -98,10 +98,10 @@ export async function withdrawals(_, query) {
   const st = query.get('status') || 'pending';
   const [{ m }, rows] = await Promise.all([people(), q(sb.from('withdrawals').select('*').eq('status', st).order('id', { ascending: st !== 'pending' ? false : true }).limit(500))]);
   return A(`<h1>Withdrawals</h1><div class="tabs">${['pending', 'paid', 'rejected'].map((s) => `<a class="${s === st ? 'on' : ''}" href="#/admin/withdrawals?status=${s}">${s}</a>`).join('')}</div>
-  ${!rows.length ? empty('banknote', 'Nothing here.') : `<div class="tbl"><table><tr><th>Requested</th><th>User</th><th>Amount</th><th>Pay to</th>${st === 'pending' ? '<th>Action</th>' : '<th>Processed</th><th>Note</th>'}</tr>
+  ${!rows.length ? empty('banknote', 'Nothing here.') : `<div class="tbl"><table><tr><th>Requested</th><th>User</th><th>Amount</th><th>Pay to</th>${st === 'pending' ? '<th>Action</th>' : '<th>Processed</th><th>Note</th><th>Email</th>'}</tr>
   ${rows.map((w) => `<tr><td class="small">${dt(w.created_at)}</td><td><a href="#/admin/user/${w.user_id}">${who(m, w.user_id)}</a></td><td><b>${inr(w.amount)}</b></td><td class="small">${e(w.method)}</td>
   ${st === 'pending' ? `<td><form class="row f-wd" data-id="${w.id}"><input name="note" placeholder="UTR / note" style="max-width:160px"><button class="btn sm green" name="s" value="paid">Mark paid</button><button class="btn sm red" name="s" value="rejected">Reject</button></form></td>`
-    : `<td class="small">${dt(w.processed_at)}</td><td class="small">${e(w.note)}</td>`}</tr>`).join('')}</table></div>`}
+    : `<td class="small">${dt(w.processed_at)}</td><td class="small">${e(w.note)}</td><td class="small">${e(w.email_status || '—')}</td>`}</tr>`).join('')}</table></div>`}
   <p class="small muted">Pay the member yourself (UPI / bank), then mark it paid with the UTR. Rejected amounts go back to the member's balance.</p>`,
   () => onSubmit('.f-wd', async (d, form, btn) => {
     const s = btn?.value; if (!s) return;
@@ -228,6 +228,17 @@ export async function settings() {
     <label>Key ID</label><input name="kid" value="${e(pay.key_id)}" placeholder="rzp_live_…">
     <label>Key secret ${pay.has_secret ? '<span class="badge active">saved</span>' : '<span class="badge failed">not set</span>'}</label><input name="ksec" type="password" placeholder="${pay.has_secret ? 'Leave blank to keep the saved secret' : 'Paste key secret'}" autocomplete="off">
     <button class="btn" style="margin-top:14px">Save keys</button></form>
+  <form class="card" id="f-hero"><h3 style="margin-top:0">Home page teacher photo</h3>
+    ${st.hero_image ? `<img src="${e(st.hero_image)}" alt="" style="width:120px;height:120px;border-radius:50%;object-fit:cover;display:block;margin-bottom:10px;border:4px solid #ede9fe">` : '<p class="small muted">No photo yet — the home page shows an icon.</p>'}
+    <label>Upload photo (JPG / PNG / WebP, square looks best, max 3 MB)</label><input name="file" type="file" accept="image/jpeg,image/png,image/webp">
+    <label>Teacher name</label><input name="teacher_name" value="${e(st.teacher_name)}" placeholder="e.g. Rahul Sharma">
+    <label>Title</label><input name="teacher_role" value="${e(st.teacher_role || 'Lead Mentor')}">
+    <div class="row" style="margin-top:14px"><button class="btn" name="a" value="save">Save</button>${st.hero_image ? '<button class="btn red" name="a" value="remove">Remove photo</button>' : ''}</div></form>
+  <form class="card" id="f-mail"><h3 style="margin-top:0">Payout emails ${pay.has_resend ? '<span class="badge active">on</span>' : '<span class="badge failed">off</span>'}</h3>
+    <p class="small muted">When you mark a withdrawal paid or rejected, the member gets an email instantly. Uses Resend (free 3,000 emails/month): create an account at resend.com, verify your domain, and paste the API key here. The key is stored privately.</p>
+    <label>Resend API key</label><input name="key" type="password" autocomplete="off" placeholder="${pay.has_resend ? 'Saved — leave blank to keep' : 're_…'}">
+    <label>From address</label><input name="mail_from" value="${e(st.mail_from)}" placeholder="Affinexa <payouts@affinexa.courses>">
+    <button class="btn" style="margin-top:14px">Save</button></form>
   <div class="card"><h3 style="margin-top:0">Payment mode</h3>
     <p>Currently: ${st.demo_mode === 'true' ? '<span class="badge pending">DEMO — no real money</span>' : '<span class="badge active">LIVE — Razorpay</span>'}</p>
     <p class="small muted">Demo mode lets anyone activate a package with a test button. Turn it off before you launch.</p>
@@ -242,6 +253,24 @@ export async function settings() {
       await q(sb.rpc('admin_set_secret', { p_key: 'razorpay_key_id', p_value: d.kid.trim() }));
       if (d.ksec.trim()) await q(sb.rpc('admin_set_secret', { p_key: 'razorpay_key_secret', p_value: d.ksec.trim() }));
       toast('Razorpay keys saved.'); go('#/admin/settings');
+    });
+    onSubmit('#f-hero', async (d, form, btn) => {
+      let url = st.hero_image || '';
+      if (btn?.value === 'remove') url = '';
+      const file = form.file.files[0];
+      if (file && btn?.value !== 'remove') {
+        if (file.size > 3 * 1024 * 1024) throw new Error('Photo is larger than 3 MB.');
+        const path = 'teacher-' + Date.now() + '.' + (file.name.split('.').pop() || 'jpg').toLowerCase();
+        await q(sb.storage.from('site').upload(path, file, { contentType: file.type, upsert: true }));
+        url = sb.storage.from('site').getPublicUrl(path).data.publicUrl;
+      }
+      await q(sb.from('settings').upsert([{ key: 'hero_image', value: url }, { key: 'teacher_name', value: d.teacher_name.trim() }, { key: 'teacher_role', value: d.teacher_role.trim() }]));
+      await loadBase(); toast('Home page photo saved.'); go('#/admin/settings');
+    });
+    onSubmit('#f-mail', async (d) => {
+      if (d.key.trim()) { if (!/^re_/.test(d.key.trim())) throw new Error('Resend API keys start with re_'); await q(sb.rpc('admin_set_secret', { p_key: 'resend_api_key', p_value: d.key.trim() })); }
+      await q(sb.from('settings').upsert({ key: 'mail_from', value: d.mail_from.trim() }));
+      await loadBase(); toast('Email settings saved.'); go('#/admin/settings');
     });
     document.getElementById('dm').onclick = async () => {
       const toLive = st.demo_mode === 'true';

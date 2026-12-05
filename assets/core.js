@@ -134,6 +134,7 @@ export function panelPage(area, body) {
   <main class="main">${body}</main></div></div>`;
 }
 export function afterPanel() {
+  if (!beat) { heartbeat(); beat = setInterval(heartbeat, 60e3); }
   const lo = document.getElementById('logout');
   if (lo) lo.onclick = async () => { await sb.auth.signOut(); S.me = null; S.session = null; go('#/'); };
   const sbtn = document.getElementById('sidebtn');
@@ -143,5 +144,11 @@ export function afterPanel() {
     navigator.clipboard.writeText(i.value); const t = b.innerHTML; b.textContent = 'Copied!'; setTimeout(() => { b.innerHTML = t; icons(); }, 1200);
   }));
 }
+// Online = seen in the last 5 minutes (the member panel pings every minute).
+export const seen = (ts) => (ts && Date.now() - new Date(ts).getTime() < 5 * 60e3
+  ? '<span class="online">Online</span>'
+  : `<span class="offline">${ts ? 'Last seen ' + dt(ts) : 'Offline'}</span>`);
+let beat = null;
+function heartbeat() { if (!S.me) return; sb.rpc('touch_seen').then(() => {}, () => {}); }
 export const empty = (icon, msg) => `<div class="empty"><div class="ico"><i data-lucide="${icon}"></i></div>${msg}</div>`;
 export const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
