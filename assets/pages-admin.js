@@ -1,5 +1,5 @@
-import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=5';
-import { TEXT, EDITOR } from './site-text.js?v=5';
+import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=6';
+import { TEXT, EDITOR } from './site-text.js?v=6';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const A = (html, after) => ({ layout: 'admin', html, after });
@@ -10,7 +10,7 @@ const who = (m, id) => (id && m.get(id) ? e(m.get(id).name || m.get(id).email) :
 const reloadPkgs = async () => { await loadBase(); S.packages = await q(sb.from('packages').select('*').order('sort')); };
 const confirmRun = (sel, msg, fn) => document.querySelectorAll(sel).forEach((b) => (b.onclick = async () => {
   if (msg && !confirm(msg)) return; b.disabled = true;
-  try { await fn(b.dataset); } catch (err) { toast(errMsg(err), 'error'); b.disabled = false; }
+  try { await fn(b.dataset); } catch (err) { toast(errMsg(err), 'error'); } finally { b.disabled = false; }
 }));
 
 // ---------------- Dashboard ----------------
@@ -42,8 +42,22 @@ export async function users(_, query) {
   ${!list.length ? empty('users', 'No users found.') : `<div class="tbl"><table><tr><th>Name</th><th>Email / phone</th><th>ID</th><th>Package</th><th>Referred by</th><th>Status</th><th>Joined</th><th></th></tr>
   ${list.slice(0, 300).map((r) => `<tr><td>${avatar(r, 'mini-av')}<b>${e(r.name)}</b>${r.role === 'admin' ? ' <span class="badge">admin</span>' : ''}</td><td class="small">${e(r.email)}<br>${e(r.phone)}</td><td class="small">${e(r.ref_code)}</td>
   <td>${r.status === 'pending' ? '—' : e(pkgName(r.package_id))}</td><td class="small">${who(m, r.referred_by)}</td><td><span class="badge ${r.status}">${r.status}</span></td>
-  <td class="small">${dt(r.created_at, false)}</td><td><a class="btn sm ghost" href="#/admin/user/${r.id}">Open</a></td></tr>`).join('')}</table></div>`}`,
-  () => onSubmit('#f-us', async (d) => go(`#/admin/users?q=${encodeURIComponent(d.q)}&status=${d.status}`)));
+  <td class="small">${dt(r.created_at, false)}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap"><a class="btn sm ghost" href="#/admin/user/${r.id}">Open</a>
+  ${r.role === 'admin' ? '' : `${r.status === 'blocked' ? `<button class="btn sm green" data-blk="${r.id}" data-to="${r.package_id ? 'active' : 'pending'}">Unblock</button>` : `<button class="btn sm" style="background:#f59e0b;box-shadow:none" data-blk="${r.id}" data-to="blocked">Block</button>`}
+  <button class="btn sm red" data-del="${r.id}" data-name="${e(r.name || r.email)}" title="Remove user"><i data-lucide="trash-2"></i></button>`}</div></td></tr>`).join('')}</table></div>`}
+  <p class="small muted">Block = member cannot log in, nothing is deleted (undo any time). Remove = permanently deletes the account; only allowed for members with no payments, commissions or payouts.</p>`,
+  () => {
+    onSubmit('#f-us', async (d) => go(`#/admin/users?q=${encodeURIComponent(d.q)}&status=${d.status}`));
+    const back = `#/admin/users?q=${encodeURIComponent(qs)}&status=${st}`;
+    confirmRun('[data-blk]', null, async (d) => {
+      if (!confirm(d.to === 'blocked' ? 'Block this member? They will be logged out and cannot log in.' : 'Unblock this member?')) return;
+      await q(sb.from('profiles').update({ status: d.to }).eq('id', d.blk)); toast(d.to === 'blocked' ? 'Member blocked.' : 'Member unblocked.'); go(back);
+    });
+    confirmRun('[data-del]', null, async (d) => {
+      if (!confirm(`Permanently remove ${d.name}? This cannot be undone.`)) return;
+      await q(sb.rpc('admin_delete_user', { p_user: d.del })); toast('User removed.'); go(back);
+    });
+  });
 }
 export async function user({ id }) {
   const [{ m }, orders, com, wd] = await Promise.all([people(), q(sb.from('orders').select('*').eq('user_id', id).order('id', { ascending: false })),
@@ -58,7 +72,8 @@ export async function user({ id }) {
   <div class="grid g2"><div class="card"><h3 style="margin-top:0">Details</h3><div class="small" style="display:grid;gap:6px">
     <div>Email: <b>${e(u.email)}</b></div><div>Phone: <b>${e(u.phone)}</b></div><div>ID: <b>${e(u.ref_code)}</b></div><div>Referred by: <b>${who(m, u.referred_by)}</b></div>
     <div>Joined: ${dt(u.created_at)}</div><div>UPI: ${e(full.upi_id) || '—'}</div><div>Bank: ${e(full.bank_name)} ${e(full.account_no)} ${e(full.ifsc)}</div></div>
-    <div class="row" style="margin-top:16px">${u.status === 'blocked' ? '<button class="btn sm" data-st="active">Unblock</button>' : '<button class="btn sm red" data-st="blocked">Block</button>'}
+    <div class="row" style="margin-top:16px">${u.role === 'admin' ? '' : u.status === 'blocked' ? `<button class="btn sm" data-st="${u.package_id ? 'active' : 'pending'}">Unblock</button>` : '<button class="btn sm red" data-st="blocked">Block</button>'}
+    ${u.role === 'admin' ? '' : '<button class="btn sm ghost" id="del" style="color:#dc2626">Remove user</button>'}
     <button class="btn sm ghost" id="rs">Send password reset email</button>${full.avatar_url ? '<button class="btn sm ghost" id="rmav">Remove photo</button>' : ''}</div></div>
   <form class="card" id="f-act"><h3 style="margin-top:0">Activate / change package manually</h3><p class="small muted">Use this for cash or bank-transfer payments. It creates a paid order.</p>
     <label>Package</label><select name="pkg">${S.packages.map((p) => `<option value="${p.id}">${e(p.name)} — ${inr(p.price)}</option>`).join('')}</select>
@@ -70,6 +85,8 @@ export async function user({ id }) {
   <h2>Direct team</h2>${!team.length ? empty('users', 'No referrals.') : `<div class="tbl"><table><tr><th>Name</th><th>Email</th><th>Status</th><th>Joined</th></tr>
   ${team.map((t) => `<tr><td><a href="#/admin/user/${t.id}">${e(t.name)}</a></td><td class="small">${e(t.email)}</td><td><span class="badge ${t.status}">${t.status}</span></td><td class="small">${dt(t.created_at, false)}</td></tr>`).join('')}</table></div>`}`, () => {
     confirmRun('[data-st]', null, async (d) => { await q(sb.from('profiles').update({ status: d.st }).eq('id', id)); toast('Saved.'); go('#/admin/user/' + id); });
+    const del = document.getElementById('del');
+    if (del) del.onclick = async () => { if (!confirm(`Permanently remove ${u.name || u.email}? This cannot be undone.`)) return; try { await q(sb.rpc('admin_delete_user', { p_user: id })); toast('User removed.'); go('#/admin/users'); } catch (err) { toast(errMsg(err), 'error'); } };
     const rm = document.getElementById('rmav');
     if (rm) rm.onclick = async () => { if (!confirm('Remove this member\'s profile photo?')) return; try { await q(sb.from('profiles').update({ avatar_url: '' }).eq('id', id)); toast('Photo removed.'); go('#/admin/user/' + id); } catch (err) { toast(errMsg(err), 'error'); } };
     document.getElementById('rs').onclick = async () => { try { await q(sb.auth.resetPasswordForEmail(u.email, { redirectTo: SITE })); toast('Reset email sent to ' + u.email); } catch (err) { toast(errMsg(err), 'error'); } };
@@ -224,7 +241,11 @@ export async function content(_, query) {
       ${fld('title', 'Title', 'required')}${URL_LABEL[sec] ? fld('url', URL_LABEL[sec]) : ''}
       ${sec === 'training' ? fld('lang', 'Language tab (e.g. Hindi)') : ''}${sec === 'community' ? fld('icon', 'Icon (lucide name: send, instagram, youtube…)') : ''}
       ${sec === 'webinar' ? dtf('starts_at', 'Date & time') : ''}${sec === 'offer' ? dtf('ends_at', 'Ends at') : ''}
-      ${sec === 'target' ? `${dtf('starts_at', 'Starts')}${dtf('ends_at', 'Ends')}<div><label>Sales target</label><input type="number" min="1" name="target" value="${it?.target ?? 5}"></div>${fld('reward', 'Reward')}` : ''}
+      ${sec === 'target' ? `${dtf('starts_at', 'Starts')}${dtf('ends_at', 'Ends')}<div><label>Sales target</label><input type="number" min="1" name="target" value="${it?.target ?? 5}"></div>${fld('reward', 'Reward')}
+      <div style="grid-column:1/-1;display:grid;grid-template-columns:minmax(160px,260px) 1fr;gap:14px;align-items:center">
+        <div style="aspect-ratio:16/7;border-radius:12px;overflow:hidden;background:var(--soft);display:grid;place-items:center">${it?.image_url ? `<img src="${e(it.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span class="small muted">No banner</span>'}</div>
+        <div><label>Target banner <span class="hint">(JPG/PNG/WebP, max 5 MB, wide 16:7 looks best — shown to members on Earning Target and the dashboard)</span></label><input name="file" type="file" accept="image/jpeg,image/png,image/webp">
+        ${it?.image_url ? '<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" name="rmimg" style="width:auto">Remove banner</label>' : ''}</div></div>` : ''}
       <div style="grid-column:1/-1"><label>Description</label><textarea name="body" rows="2">${e(it?.body)}</textarea></div>
       <div><label>Order</label><input type="number" name="sort" value="${it?.sort ?? rows.length + 1}"></div>
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${!it || it.active ? 'checked' : ''}>Visible</label>
@@ -238,6 +259,11 @@ export async function content(_, query) {
     const v = { section: sec, title: d.title.trim(), body: (d.body || '').trim(), url: (d.url || '').trim(), lang: (d.lang || '').trim(), icon: (d.icon || '').trim(), reward: (d.reward || '').trim(),
       target: Number(d.target) || 0, sort: Number(d.sort) || 0, active: !!d.active, starts_at: fromLocalInput(d.starts_at), ends_at: fromLocalInput(d.ends_at) };
     if (v.url && !/^https:\/\//.test(v.url)) throw new Error('Links must start with https://');
+    if (sec === 'target') {
+      if (d.rmimg) v.image_url = '';
+      const up = await uploadImage('site', 'targets', form.file?.files[0], 5);
+      if (up) v.image_url = up;
+    }
     await q(form.dataset.id ? sb.from('content').update(v).eq('id', form.dataset.id) : sb.from('content').insert(v));
     toast('Saved.'); go('#/admin/content?s=' + sec);
   }));

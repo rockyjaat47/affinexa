@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme } from './core.js?v=5';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme } from './core.js?v=6';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const U = (html, after) => ({ layout: 'user', html, after });
@@ -9,7 +9,8 @@ const refLink = (pkg) => `${SITE}#/checkout?${pkg ? 'pkg=' + pkg + '&' : ''}ref=
 // ---------------- Dashboard ----------------
 export async function dashboard(_, query) {
   const days = query.get('days') === '30' ? 30 : 7;
-  const [com, w, team] = await Promise.all([q(sb.rpc('my_commissions')), wallet(), q(sb.rpc('my_referrals'))]);
+  const [com, w, team, tg] = await Promise.all([q(sb.rpc('my_commissions')), wallet(), q(sb.rpc('my_referrals')), contentOf('target').catch(() => [])]);
+  const liveT = tg.find((t) => t.image_url && (!t.starts_at || new Date(t.starts_at) <= new Date()) && (!t.ends_at || new Date(t.ends_at) >= new Date()));
   const since = (d) => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime() - (d - 1) * 864e5; };
   const sum = (d) => com.filter((c) => new Date(c.created_at).getTime() >= since(d)).reduce((a, c) => a + c.amount, 0);
   const chart = [];
@@ -20,6 +21,7 @@ export async function dashboard(_, query) {
   const me = S.me;
   return U(`<div class="profile-card"><span class="ribbon">${e(S.myPkg?.name)} Package</span><a href="#/user/profile" title="Change photo">${avatar(me, 'pav')}</a>
     <div><h2>${e(me.name)}</h2><div class="id">ID: ${e(me.ref_code)} <input type="hidden" id="myid" value="${e(me.ref_code)}"><button class="copy-mini" data-copy="myid" title="Copy"><i data-lucide="copy"></i></button></div></div></div>
+  ${liveT ? `<a href="#/user/earning-target" class="card" style="display:block;padding:0;overflow:hidden;margin-bottom:20px" title="${e(liveT.title)}"><img src="${e(liveT.image_url)}" alt="${e(liveT.title)}" style="display:block;width:100%;aspect-ratio:16/5;object-fit:cover"></a>` : ''}
   <div class="grid g4">${stat('s1', inr(sum(1)) + ' /-', "Today's revenue", '#/user/earnings')}${stat('s2', inr(sum(7)) + ' /-', '7 days revenue', '#/user/earnings')}
     ${stat('s3', inr(sum(30)) + ' /-', '30 days revenue', '#/user/earnings')}${stat('s4', inr(w.earned) + ' /-', 'All time revenue', '#/user/earnings')}</div>
   <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(260px,1fr);margin-top:22px">
@@ -302,7 +304,7 @@ export async function offers() {
 }
 export async function targets() {
   const [items, com] = await Promise.all([contentOf('target'), q(sb.rpc('my_commissions'))]);
-  const sales = com.filter((c) => c.type === 'new').map((c) => new Date(c.created_at).getTime());
+  const sales = com.filter((c) => c.type === 'new' && c.level !== 'passive').map((c) => new Date(c.created_at).getTime());
   const now = Date.now();
   const rows = items.map((t) => {
     const from = t.starts_at ? new Date(t.starts_at).getTime() : 0, to = t.ends_at ? new Date(t.ends_at).getTime() : Infinity;
@@ -310,7 +312,8 @@ export async function targets() {
     return { ...t, done, pct: t.target ? Math.min(100, Math.round((done / t.target) * 100)) : 0, state: to < now ? 'ended' : from > now ? 'soon' : 'live' };
   });
   return U(`<h1>Earning Target</h1><p class="muted">Hit the target with your direct sales in the given period and win the reward.</p>
-  ${!rows.length ? empty('target', 'No target running right now.') : `<div class="grid g2">${rows.map((t) => `<div class="card">
+  ${!rows.length ? empty('target', 'No target running right now.') : `<div class="grid g2">${rows.map((t) => `<div class="card"${t.image_url ? ' style="padding-top:0;overflow:hidden"' : ''}>
+    ${t.image_url ? `<img src="${e(t.image_url)}" alt="${e(t.title)}" style="display:block;width:calc(100% + 48px);max-width:none;margin:0 -24px 18px;aspect-ratio:16/7;object-fit:cover">` : ''}
     <div class="row between"><span class="badge ${t.state === 'live' ? 'active' : t.state === 'ended' ? 'failed' : 'pending'}">${t.state === 'live' ? 'Live' : t.state === 'ended' ? 'Ended' : 'Starts soon'}</span>
       ${t.target && t.done >= t.target ? '<span class="badge active">🎉 Target achieved</span>' : ''}</div>
     <h3 style="margin:14px 0 4px;font-size:20px">${e(t.title)}</h3><p class="muted" style="margin:0 0 14px">${e(t.body)}</p>

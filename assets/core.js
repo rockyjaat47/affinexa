@@ -1,5 +1,5 @@
 // Shared state, Supabase client, helpers and layouts
-import { TEXT } from './site-text.js?v=5';
+import { TEXT } from './site-text.js?v=6';
 const cfg = window.AFX_CONFIG || {};
 export const configured = !!(cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR-'));
 export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
