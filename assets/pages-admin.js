@@ -1,9 +1,11 @@
-import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg } from './core.js';
+import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=5';
+import { TEXT, EDITOR } from './site-text.js?v=5';
+const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const A = (html, after) => ({ layout: 'admin', html, after });
 const stat = (cls, val, label) => `<div class="stat ${cls}"><div><b>${val}</b><span>${label}</span></div></div>`;
 const pkgName = (id) => S.packages.find((p) => p.id === id)?.name || '—';
-const people = async () => { const rows = await q(sb.from('profiles').select('id,name,email,phone,ref_code,referred_by,package_id,status,role,created_at').order('created_at', { ascending: false }).limit(5000)); const m = new Map(rows.map((r) => [r.id, r])); return { rows, m }; };
+const people = async () => { const rows = await q(sb.from('profiles').select('id,name,email,phone,ref_code,referred_by,package_id,status,role,created_at,avatar_url').order('created_at', { ascending: false }).limit(5000)); const m = new Map(rows.map((r) => [r.id, r])); return { rows, m }; };
 const who = (m, id) => (id && m.get(id) ? e(m.get(id).name || m.get(id).email) : '—');
 const reloadPkgs = async () => { await loadBase(); S.packages = await q(sb.from('packages').select('*').order('sort')); };
 const confirmRun = (sel, msg, fn) => document.querySelectorAll(sel).forEach((b) => (b.onclick = async () => {
@@ -25,8 +27,8 @@ export async function dashboard() {
   <div class="grid g3" style="margin-top:18px">${stat('s2', inr(com.reduce((a, c) => a + c.amount, 0)), 'Commissions credited')}
   ${stat('s1', `${pendW.length} · ${inr(pendW.reduce((a, w) => a + w.amount, 0))}`, 'Pending withdrawals')}${stat('s4', orders.length, 'Paid orders')}</div>
   ${S.settings.demo_mode === 'true' ? `<div class="flash error" style="margin-top:20px"><b>Demo payments are ON.</b> Anyone can activate a package without paying. Add Razorpay keys and turn demo mode off in <a href="#/admin/settings">Settings</a> before going live.</div>` : ''}
-  <div class="card" style="margin-top:20px"><h3 style="margin-top:0">Packages</h3><div class="tbl"><table><tr><th>Package</th><th>Price</th><th>Commission</th><th>Members</th></tr>
-  ${S.packages.map((p) => `<tr><td>${e(p.name)}${p.active ? '' : ' <span class="badge failed">hidden</span>'}</td><td>${inr(p.price)}</td><td>${inr(p.commission)}</td><td>${rows.filter((r) => r.package_id === p.id && r.status === 'active').length}</td></tr>`).join('')}</table></div></div>`);
+  <div class="card" style="margin-top:20px"><h3 style="margin-top:0">Packages</h3><div class="tbl"><table><tr><th>Package</th><th>Price</th><th>Active</th><th>Passive</th><th>Company</th><th>Members</th></tr>
+  ${S.packages.map((p) => `<tr><td>${e(p.name)}${p.active ? '' : ' <span class="badge failed">hidden</span>'}</td><td>${inr(p.price)}</td><td>${inr(p.commission)}</td><td>${inr(p.passive_commission)}</td><td><b>${inr(p.price - p.commission - (p.passive_commission || 0))}</b></td><td>${rows.filter((r) => r.package_id === p.id && r.status === 'active').length}</td></tr>`).join('')}</table></div></div>`);
 }
 
 // ---------------- Users ----------------
@@ -38,7 +40,7 @@ export async function users(_, query) {
   <form class="row" id="f-us" style="margin-bottom:14px"><input name="q" value="${e(qs)}" placeholder="Name, email, phone or ID" style="max-width:300px">
     <select name="status" style="max-width:160px"><option value="">All</option>${['active', 'pending', 'blocked'].map((s) => `<option ${s === st ? 'selected' : ''}>${s}</option>`).join('')}</select><button class="btn sm">Filter</button></form>
   ${!list.length ? empty('users', 'No users found.') : `<div class="tbl"><table><tr><th>Name</th><th>Email / phone</th><th>ID</th><th>Package</th><th>Referred by</th><th>Status</th><th>Joined</th><th></th></tr>
-  ${list.slice(0, 300).map((r) => `<tr><td><b>${e(r.name)}</b>${r.role === 'admin' ? ' <span class="badge">admin</span>' : ''}</td><td class="small">${e(r.email)}<br>${e(r.phone)}</td><td class="small">${e(r.ref_code)}</td>
+  ${list.slice(0, 300).map((r) => `<tr><td>${avatar(r, 'mini-av')}<b>${e(r.name)}</b>${r.role === 'admin' ? ' <span class="badge">admin</span>' : ''}</td><td class="small">${e(r.email)}<br>${e(r.phone)}</td><td class="small">${e(r.ref_code)}</td>
   <td>${r.status === 'pending' ? '—' : e(pkgName(r.package_id))}</td><td class="small">${who(m, r.referred_by)}</td><td><span class="badge ${r.status}">${r.status}</span></td>
   <td class="small">${dt(r.created_at, false)}</td><td><a class="btn sm ghost" href="#/admin/user/${r.id}">Open</a></td></tr>`).join('')}</table></div>`}`,
   () => onSubmit('#f-us', async (d) => go(`#/admin/users?q=${encodeURIComponent(d.q)}&status=${d.status}`)));
@@ -50,24 +52,26 @@ export async function user({ id }) {
   const full = await q(sb.from('profiles').select('*').eq('id', id).single());
   const team = [...m.values()].filter((r) => r.referred_by === id);
   const earned = com.reduce((a, c) => a + c.amount, 0);
-  return A(`<a class="small" href="#/admin/users">← Users</a><h1>${e(u.name)} <span class="badge ${u.status}">${u.status}</span></h1>
+  return A(`<a class="small" href="#/admin/users">← Users</a><div class="row" style="gap:14px;margin:10px 0 6px">${avatar(full, 'pav-sm')}<h1 style="margin:0">${e(u.name)} <span class="badge ${u.status}">${u.status}</span></h1></div>
   <div class="grid g4" style="margin-bottom:18px">${stat('s4', inr(earned), 'Earned')}${stat('s1', inr(wd.filter((w) => w.status === 'paid').reduce((a, w) => a + w.amount, 0)), 'Paid out')}
   ${stat('s2', team.length, 'Direct referrals')}${stat('s3', u.status === 'pending' ? '—' : e(pkgName(u.package_id)), 'Package')}</div>
   <div class="grid g2"><div class="card"><h3 style="margin-top:0">Details</h3><div class="small" style="display:grid;gap:6px">
     <div>Email: <b>${e(u.email)}</b></div><div>Phone: <b>${e(u.phone)}</b></div><div>ID: <b>${e(u.ref_code)}</b></div><div>Referred by: <b>${who(m, u.referred_by)}</b></div>
     <div>Joined: ${dt(u.created_at)}</div><div>UPI: ${e(full.upi_id) || '—'}</div><div>Bank: ${e(full.bank_name)} ${e(full.account_no)} ${e(full.ifsc)}</div></div>
     <div class="row" style="margin-top:16px">${u.status === 'blocked' ? '<button class="btn sm" data-st="active">Unblock</button>' : '<button class="btn sm red" data-st="blocked">Block</button>'}
-    <button class="btn sm ghost" id="rs">Send password reset email</button></div></div>
+    <button class="btn sm ghost" id="rs">Send password reset email</button>${full.avatar_url ? '<button class="btn sm ghost" id="rmav">Remove photo</button>' : ''}</div></div>
   <form class="card" id="f-act"><h3 style="margin-top:0">Activate / change package manually</h3><p class="small muted">Use this for cash or bank-transfer payments. It creates a paid order.</p>
     <label>Package</label><select name="pkg">${S.packages.map((p) => `<option value="${p.id}">${e(p.name)} — ${inr(p.price)}</option>`).join('')}</select>
     <label>Amount received (₹)</label><input name="amount" type="number" min="0" value="0">
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" name="credit" style="width:auto"> Credit commission to the referrer</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" name="credit" style="width:auto"> Credit active + passive commission to the referrer and their sponsor</label>
     <button class="btn" style="margin-top:14px">Activate</button></form></div>
   <h2>Orders</h2>${!orders.length ? empty('credit-card', 'No orders.') : `<div class="tbl"><table><tr><th>#</th><th>Date</th><th>Package</th><th>Type</th><th>Amount</th><th>Status</th></tr>
   ${orders.map((o) => `<tr><td>${o.id}</td><td class="small">${dt(o.created_at)}</td><td>${e(pkgName(o.package_id))}</td><td>${o.type}</td><td>${inr(o.amount)}</td><td><span class="badge ${o.status === 'paid' ? 'active' : o.status}">${o.status}</span></td></tr>`).join('')}</table></div>`}
   <h2>Direct team</h2>${!team.length ? empty('users', 'No referrals.') : `<div class="tbl"><table><tr><th>Name</th><th>Email</th><th>Status</th><th>Joined</th></tr>
   ${team.map((t) => `<tr><td><a href="#/admin/user/${t.id}">${e(t.name)}</a></td><td class="small">${e(t.email)}</td><td><span class="badge ${t.status}">${t.status}</span></td><td class="small">${dt(t.created_at, false)}</td></tr>`).join('')}</table></div>`}`, () => {
     confirmRun('[data-st]', null, async (d) => { await q(sb.from('profiles').update({ status: d.st }).eq('id', id)); toast('Saved.'); go('#/admin/user/' + id); });
+    const rm = document.getElementById('rmav');
+    if (rm) rm.onclick = async () => { if (!confirm('Remove this member\'s profile photo?')) return; try { await q(sb.from('profiles').update({ avatar_url: '' }).eq('id', id)); toast('Photo removed.'); go('#/admin/user/' + id); } catch (err) { toast(errMsg(err), 'error'); } };
     document.getElementById('rs').onclick = async () => { try { await q(sb.auth.resetPasswordForEmail(u.email, { redirectTo: SITE })); toast('Reset email sent to ' + u.email); } catch (err) { toast(errMsg(err), 'error'); } };
     onSubmit('#f-act', async (d) => {
       if (!confirm('Activate this package for ' + u.name + '?')) return;
@@ -99,9 +103,10 @@ export async function orders(_, query) {
 }
 export async function commissions() {
   const [{ m }, rows] = await Promise.all([people(), q(sb.from('commissions').select('*').order('id', { ascending: false }).limit(500))]);
-  return A(`<h1>Commissions</h1><p class="muted">Total credited: <b>${inr(rows.reduce((a, c) => a + c.amount, 0))}</b></p>
-  ${!rows.length ? empty('percent', 'No commissions yet.') : `<div class="tbl"><table><tr><th>Date</th><th>Earner</th><th>Buyer</th><th>Order</th><th class="right">Amount</th></tr>
-  ${rows.map((c) => `<tr><td class="small">${dt(c.created_at)}</td><td><a href="#/admin/user/${c.user_id}">${who(m, c.user_id)}</a></td><td>${who(m, c.buyer_id)}</td><td>#${c.order_id}</td><td class="right"><b>${inr(c.amount)}</b></td></tr>`).join('')}</table></div>`}`);
+  const sl = (l) => rows.filter((c) => (l === 'passive') === (c.level === 'passive')).reduce((a, c) => a + c.amount, 0);
+  return A(`<h1>Commissions</h1><p class="muted">Total credited: <b>${inr(rows.reduce((a, c) => a + c.amount, 0))}</b> · Active ${inr(sl('active'))} · Passive ${inr(sl('passive'))}</p>
+  ${!rows.length ? empty('percent', 'No commissions yet.') : `<div class="tbl"><table><tr><th>Date</th><th>Earner</th><th>Kind</th><th>Buyer</th><th>Order</th><th class="right">Amount</th></tr>
+  ${rows.map((c) => `<tr><td class="small">${dt(c.created_at)}</td><td><a href="#/admin/user/${c.user_id}">${who(m, c.user_id)}</a></td><td>${lvl(c.level)}</td><td>${who(m, c.buyer_id)}</td><td>#${c.order_id}</td><td class="right"><b>${inr(c.amount)}</b></td></tr>`).join('')}</table></div>`}`);
 }
 
 // ---------------- Withdrawals ----------------
@@ -125,20 +130,47 @@ export async function withdrawals(_, query) {
 // ---------------- Packages ----------------
 export async function packages() {
   await reloadPkgs();
-  const row = (p) => `<form class="card f-pk" data-id="${p?.id || ''}" style="display:grid;grid-template-columns:2fr 2fr 1fr 1fr 70px auto auto;gap:10px;align-items:end">
-    <div><label>Name</label><input name="name" required value="${e(p?.name)}"></div><div><label>Tagline</label><input name="tagline" value="${e(p?.tagline)}"></div>
-    <div><label>Price ₹</label><input name="price" type="number" min="1" required value="${p?.price ?? ''}"></div><div><label>Commission ₹</label><input name="commission" type="number" min="0" required value="${p?.commission ?? ''}"></div>
-    <div><label>Order</label><input name="sort" type="number" value="${p?.sort ?? S.packages.length + 1}"></div>
-    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${!p || p.active ? 'checked' : ''}>Visible</label>
-    <button class="btn sm">${p ? 'Save' : 'Add'}</button></form>`;
-  return A(`<h1>Packages</h1><p class="muted">Commission is the fixed amount the direct referrer earns on each sale of this package. Upgrades pay the difference.</p>
-  <div style="display:grid;gap:12px">${S.packages.map(row).join('')}</div><h3>Add package</h3>${row(null)}`,
-  () => onSubmit('.f-pk', async (d, form) => {
-    const v = { name: d.name.trim(), tagline: d.tagline.trim(), price: Number(d.price), commission: Number(d.commission), sort: Number(d.sort) || 0, active: !!d.active };
-    if (v.commission >= v.price) throw new Error('Commission must be less than the price.');
-    await q(form.dataset.id ? sb.from('packages').update(v).eq('id', form.dataset.id) : sb.from('packages').insert(v));
-    toast('Saved.'); go('#/admin/packages');
-  }));
+  const row = (p) => `<form class="card f-pk" data-id="${p?.id || ''}">
+    <div class="grid" style="grid-template-columns:minmax(200px,260px) 1fr;gap:20px;align-items:start">
+      <div>${p ? banner(p) : '<div class="banner b1" style="border-radius:14px"><span class="tag">NEW</span></div>'}
+        <label>Package photo <span class="hint">(JPG/PNG/WebP, max 5 MB, wide 16:10 looks best)</span></label><input name="file" type="file" accept="image/jpeg,image/png,image/webp">
+        ${p?.image_url ? '<label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" name="rmimg" style="width:auto">Remove photo (show the colour design)</label>' : ''}</div>
+      <div><div class="ed-grid"><div><label>Name</label><input name="name" required value="${e(p?.name)}"></div><div><label>Tagline</label><input name="tagline" value="${e(p?.tagline)}"></div></div>
+        <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+          <div><label>Price ₹</label><input name="price" type="number" min="1" required value="${p?.price ?? ''}"></div>
+          <div><label>Active commission ₹</label><input name="commission" type="number" min="0" required value="${p?.commission ?? ''}"></div>
+          <div><label>Passive commission ₹</label><input name="passive_commission" type="number" min="0" required value="${p?.passive_commission ?? 0}"></div>
+          <div><label>Company keeps</label><input class="keep" disabled value=""></div></div>
+        <div class="split"><span class="sa" style="background:#22c55e"></span><span class="sp" style="background:#6366f1"></span><span class="sc" style="background:var(--line2)"></span></div>
+        <div class="hint"><span style="color:#16a34a">■</span> Active (seller) · <span style="color:#6366f1">■</span> Passive (seller's sponsor) · ■ Company</div>
+        <div class="row" style="margin-top:12px"><div style="width:110px"><label>Order</label><input name="sort" type="number" value="${p?.sort ?? S.packages.length + 1}"></div>
+          <label style="display:flex;gap:6px;align-items:center;margin-top:26px"><input type="checkbox" name="active" style="width:auto" ${!p || p.active ? 'checked' : ''}>Visible on website</label>
+          <button class="btn" style="margin:22px 0 0 auto">${p ? 'Save' : 'Add package'}</button></div></div></div></form>`;
+  return A(`<h1>Packages</h1>
+  <div class="card" style="margin-bottom:18px"><b>How commission works</b><p class="small muted" style="margin:6px 0 0">Example: package ₹1,200 → the member who sold it (<b>active</b>) gets ₹900, the member who brought that seller (<b>passive</b>) gets ₹60, the company keeps ₹240.
+  Passive is paid only if the seller has an active sponsor; otherwise the company keeps it. Upgrades pay the difference between the two packages.</p></div>
+  <div style="display:grid;gap:14px">${S.packages.map(row).join('')}</div><h3>Add package</h3>${row(null)}`,
+  () => {
+    document.querySelectorAll('.f-pk').forEach((f) => {
+      const upd = () => {
+        const pr = +f.price.value || 0, a = +f.commission.value || 0, ps = +f.passive_commission.value || 0, keep = pr - a - ps;
+        f.querySelector('.keep').value = pr ? inr(keep) + (keep < 0 ? ' ✗' : '') : '';
+        const pc = (x) => (pr ? Math.max(0, (x / pr) * 100) : 0) + '%';
+        f.querySelector('.sa').style.width = pc(a); f.querySelector('.sp').style.width = pc(ps); f.querySelector('.sc').style.width = pc(Math.max(0, keep));
+      };
+      ['price', 'commission', 'passive_commission'].forEach((n) => f[n].addEventListener('input', upd)); upd();
+    });
+    onSubmit('.f-pk', async (d, form) => {
+      const v = { name: d.name.trim(), tagline: d.tagline.trim(), price: Number(d.price), commission: Number(d.commission), passive_commission: Number(d.passive_commission) || 0, sort: Number(d.sort) || 0, active: !!d.active };
+      if (v.commission + v.passive_commission > v.price) throw new Error('Active + passive commission cannot be more than the price.');
+      const old = S.packages.find((x) => String(x.id) === form.dataset.id);
+      if (d.rmimg) v.image_url = '';
+      const url = await uploadImage('site', 'packages', form.file.files[0], 5);
+      if (url) v.image_url = url;
+      await q(form.dataset.id ? sb.from('packages').update(v).eq('id', form.dataset.id) : sb.from('packages').insert(v));
+      toast(old ? 'Package saved.' : 'Package added.'); go('#/admin/packages');
+    });
+  });
 }
 
 // ---------------- Courses & lessons ----------------
@@ -239,17 +271,7 @@ export async function settings() {
     <label>Key ID</label><input name="kid" value="${e(pay.key_id)}" placeholder="rzp_live_…">
     <label>Key secret ${pay.has_secret ? '<span class="badge active">saved</span>' : '<span class="badge failed">not set</span>'}</label><input name="ksec" type="password" placeholder="${pay.has_secret ? 'Leave blank to keep the saved secret' : 'Paste key secret'}" autocomplete="off">
     <button class="btn" style="margin-top:14px">Save keys</button></form>
-  <form class="card" id="f-hero"><h3 style="margin-top:0">Home page teacher photo</h3>
-    ${st.hero_image ? `<img src="${e(st.hero_image)}" alt="" style="width:120px;height:120px;border-radius:50%;object-fit:cover;display:block;margin-bottom:10px;border:4px solid #ede9fe">` : '<p class="small muted">No photo yet — the home page shows an icon.</p>'}
-    <label>Upload photo (JPG / PNG / WebP, square looks best, max 3 MB)</label><input name="file" type="file" accept="image/jpeg,image/png,image/webp">
-    <label>Teacher name</label><input name="teacher_name" value="${e(st.teacher_name)}" placeholder="e.g. Rahul Sharma">
-    <label>Title</label><input name="teacher_role" value="${e(st.teacher_role || 'Lead Mentor')}">
-    <div class="row" style="margin-top:14px"><button class="btn" name="a" value="save">Save</button>${st.hero_image ? '<button class="btn red" name="a" value="remove">Remove photo</button>' : ''}</div></form>
-  <form class="card" id="f-mail"><h3 style="margin-top:0">Payout emails ${pay.has_resend ? '<span class="badge active">on</span>' : '<span class="badge failed">off</span>'}</h3>
-    <p class="small muted">When you mark a withdrawal paid or rejected, the member gets an email instantly. Uses Resend (free 3,000 emails/month): create an account at resend.com, verify your domain, and paste the API key here. The key is stored privately.</p>
-    <label>Resend API key</label><input name="key" type="password" autocomplete="off" placeholder="${pay.has_resend ? 'Saved — leave blank to keep' : 're_…'}">
-    <label>From address</label><input name="mail_from" value="${e(st.mail_from)}" placeholder="Affinexa <payouts@affinexa.courses>">
-    <button class="btn" style="margin-top:14px">Save</button></form>
+  <div class="card"><h3 style="margin-top:0">Moved</h3><p class="small muted" style="margin:0">Home page photo and all website text → <a href="#/admin/website">Website Editor</a>. Email setup → <a href="#/admin/emails">Emails</a>.</p></div>
   <div class="card"><h3 style="margin-top:0">Payment mode</h3>
     <p>Currently: ${st.demo_mode === 'true' ? '<span class="badge pending">DEMO — no real money</span>' : '<span class="badge active">LIVE — Razorpay</span>'}</p>
     <p class="small muted">Demo mode lets anyone activate a package with a test button. Turn it off before you launch.</p>
@@ -265,29 +287,97 @@ export async function settings() {
       if (d.ksec.trim()) await q(sb.rpc('admin_set_secret', { p_key: 'razorpay_key_secret', p_value: d.ksec.trim() }));
       toast('Razorpay keys saved.'); go('#/admin/settings');
     });
-    onSubmit('#f-hero', async (d, form, btn) => {
-      let url = st.hero_image || '';
-      if (btn?.value === 'remove') url = '';
-      const file = form.file.files[0];
-      if (file && btn?.value !== 'remove') {
-        if (file.size > 3 * 1024 * 1024) throw new Error('Photo is larger than 3 MB.');
-        const path = 'teacher-' + Date.now() + '.' + (file.name.split('.').pop() || 'jpg').toLowerCase();
-        await q(sb.storage.from('site').upload(path, file, { contentType: file.type, upsert: true }));
-        url = sb.storage.from('site').getPublicUrl(path).data.publicUrl;
-      }
-      await q(sb.from('settings').upsert([{ key: 'hero_image', value: url }, { key: 'teacher_name', value: d.teacher_name.trim() }, { key: 'teacher_role', value: d.teacher_role.trim() }]));
-      await loadBase(); toast('Home page photo saved.'); go('#/admin/settings');
-    });
-    onSubmit('#f-mail', async (d) => {
-      if (d.key.trim()) { if (!/^re_/.test(d.key.trim())) throw new Error('Resend API keys start with re_'); await q(sb.rpc('admin_set_secret', { p_key: 'resend_api_key', p_value: d.key.trim() })); }
-      await q(sb.from('settings').upsert({ key: 'mail_from', value: d.mail_from.trim() }));
-      await loadBase(); toast('Email settings saved.'); go('#/admin/settings');
-    });
     document.getElementById('dm').onclick = async () => {
       const toLive = st.demo_mode === 'true';
       if (toLive && !(pay.key_id && pay.has_secret)) return toast('Save your Razorpay Key ID and secret first.', 'error');
       if (!confirm(toLive ? 'Turn on LIVE payments? Demo activation will stop working.' : 'Switch back to DEMO? Anyone could activate packages without paying.')) return;
       try { await q(sb.from('settings').upsert({ key: 'demo_mode', value: toLive ? 'false' : 'true' })); await loadBase(); toast('Payment mode updated.'); go('#/admin/settings'); } catch (err) { toast(errMsg(err), 'error'); }
     };
+  });
+}
+
+// ---------------- Website editor ----------------
+const PREVIEW = { hero: '#/', why: '#/', pk: '#/', steps: '#/', faq: '#/', footer: '#/', about: '#/about', contact: '#/contact', legal: '#/terms' };
+export async function website(_, query) {
+  await loadBase();
+  const st = S.settings;
+  const sec = EDITOR.find((x) => x.id === query.get('s')) || EDITOR[0];
+  const cur = (k) => (st['txt_' + k] != null && String(st['txt_' + k]).trim() !== '' ? st['txt_' + k] : TEXT[k]);
+  const field = ([k, label, kind]) => {
+    const isEdited = st['txt_' + k] != null && String(st['txt_' + k]).trim() !== '';
+    const tag = isEdited ? ' <span class="badge active">edited</span>' : '';
+    if (kind === 'rich') return `<label>${e(label)}${tag}</label><textarea name="${k}" rows="${k === 'faq' || ['terms', 'privacy', 'refund'].includes(k) ? 14 : 6}">${e(cur(k))}</textarea>`;
+    if (kind === 'text') return `<label>${e(label)}${tag}</label><textarea name="${k}" rows="3">${e(cur(k))}</textarea>`;
+    return `<label>${e(label)}${tag}</label><input name="${k}" value="${e(cur(k))}">`;
+  };
+  const photo = sec.id !== 'hero' ? '' : `<form class="card ed-sec" id="f-hero"><h3>Home page picture</h3><p class="hint">Shown as a full-size rectangle (not cut into a circle). Upload a tall photo (4:5) for the side layout, or a wide photo (21:9) for the full-width layout. Max 5 MB.</p>
+    <div class="grid" style="grid-template-columns:minmax(180px,240px) 1fr;gap:20px;align-items:start;margin-top:12px">
+      <div style="aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--soft);display:grid;place-items:center">${st.hero_image ? `<img id="hp" src="${e(st.hero_image)}" alt="" style="width:100%;height:100%;object-fit:contain">` : '<span class="muted small" id="hp">No picture</span>'}</div>
+      <div><label>Upload picture</label><input name="file" id="hf" type="file" accept="image/jpeg,image/png,image/webp">
+        <label>Layout</label><select name="hero_layout"><option value="side" ${st.hero_layout !== 'full' ? 'selected' : ''}>Picture on the right side (tall rectangle)</option><option value="full" ${st.hero_layout === 'full' ? 'selected' : ''}>Full-width picture below the heading (wide rectangle)</option></select>
+        <div class="ed-grid"><div><label>Name on the picture (optional)</label><input name="teacher_name" value="${e(st.teacher_name)}" placeholder="e.g. Rahul Sharma"></div><div><label>Title</label><input name="teacher_role" value="${e(st.teacher_role || 'Lead Mentor')}"></div></div>
+        <div class="row" style="margin-top:14px"><button class="btn" name="a" value="save">Save picture</button>${st.hero_image ? '<button class="btn red" name="a" value="remove">Remove picture</button>' : ''}</div></div></div></form>`;
+  return A(`<div class="row between"><div><h1 style="margin-bottom:0">Website Editor</h1><p class="muted" style="margin-top:4px">Change any text on the website. Leave a box empty to go back to the original text.</p></div>
+    <a class="btn sm ghost" href="${PREVIEW[sec.id]}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>Preview page</a></div>
+  <div class="tabs">${EDITOR.map((x) => `<a class="${x.id === sec.id ? 'on' : ''}" href="#/admin/website?s=${x.id}">${e(x.title)}</a>`).join('')}</div>
+  <div class="card small" style="margin-bottom:18px"><b>Tips:</b> <code>{site}</code> = site name, <code>{email}</code> / <code>{phone}</code> = support contact (from Settings).
+  In headings, put a word in <code>[brackets]</code> to show it in the purple accent colour. In long texts: blank line = new paragraph, <code>## </code> at the start of a line = heading, <code>- </code> = bullet point.</div>
+  ${photo}
+  <form class="card ed-sec" id="f-txt"><h3>${e(sec.title)}</h3>${sec.fields.map(field).join('')}
+    <div class="row" style="margin-top:16px"><button class="btn" name="a" value="save">Save changes</button><button class="btn ghost" name="a" value="reset">Reset this section to original</button></div></form>`, () => {
+    const hf = document.getElementById('hf');
+    if (hf) hf.onchange = () => { const f = hf.files[0]; if (f) document.getElementById('hp').outerHTML = `<img id="hp" src="${URL.createObjectURL(f)}" alt="" style="width:100%;height:100%;object-fit:contain">`; };
+    onSubmit('#f-hero', async (d, form, btn) => {
+      let url = st.hero_image || '';
+      if (btn?.value === 'remove') { if (!confirm('Remove the home page picture?')) return; url = ''; }
+      else { const up = await uploadImage('site', 'hero', form.file.files[0], 5); if (up) url = up; }
+      await q(sb.from('settings').upsert([{ key: 'hero_image', value: url }, { key: 'hero_layout', value: d.hero_layout }, { key: 'teacher_name', value: d.teacher_name.trim() }, { key: 'teacher_role', value: d.teacher_role.trim() }]));
+      await loadBase(); toast('Home page picture saved.'); go('#/admin/website?s=hero');
+    });
+    onSubmit('#f-txt', async (d, form, btn) => {
+      const reset = btn?.value === 'reset';
+      if (reset && !confirm('Put every text in this section back to the original?')) return;
+      // Text identical to the original is stored as empty, so future improvements to the defaults still show.
+      const rows = sec.fields.map(([k]) => { const v = reset ? '' : String(d[k] ?? '').replace(/\r\n/g, '\n').trim(); return { key: 'txt_' + k, value: v === TEXT[k].trim() ? '' : v }; });
+      await q(sb.from('settings').upsert(rows));
+      await loadBase(); toast(reset ? 'Section reset to the original text.' : 'Website updated.'); go('#/admin/website?s=' + sec.id);
+    });
+  });
+}
+
+// ---------------- Emails ----------------
+const MAIL_KINDS = [['welcome', 'Welcome email after joining'], ['referral', 'To the sponsor when someone joins with their link'], ['payment', 'Payment received / package activated'],
+  ['commission', 'Commission earned (active and passive)'], ['password', 'Password changed'], ['withdrawal', 'Withdrawal request received'], ['payout', 'Payout paid or rejected']];
+export async function emails() {
+  await loadBase();
+  const st = S.settings;
+  const [pay, log] = await Promise.all([q(sb.rpc('admin_payment_status')), q(sb.rpc('admin_email_log', { p_limit: 150 })).catch(() => [])]);
+  const badge = (s) => `<span class="badge ${s === 'sent' ? 'active' : s === 'queued' ? 'pending' : 'failed'}">${e(s)}</span>`;
+  return A(`<h1>Emails</h1><p class="muted">Members get these emails automatically. Sign-up confirmation and password-reset links are sent by Supabase itself.</p>
+  ${pay.has_resend ? '' : `<div class="flash error"><b>Emails are off</b> until you add a Resend API key below. Nothing is sent yet.</div>`}
+  <div class="grid g2">
+  <form class="card" id="f-mail"><h3 style="margin-top:0">Sending setup ${pay.has_resend ? '<span class="badge active">on</span>' : '<span class="badge failed">off</span>'}</h3>
+    <p class="small muted">Uses <b>Resend</b> (free: 3,000 emails/month). 1) Sign up at resend.com. 2) Domains → add <b>affinexa.courses</b> and add the DNS records it shows at your domain provider. 3) API Keys → create a key and paste it here. The key is stored privately and never sent to browsers.</p>
+    <label>Resend API key</label><input name="key" type="password" autocomplete="off" placeholder="${pay.has_resend ? 'Saved — leave blank to keep' : 're_…'}">
+    <label>From address</label><input name="mail_from" value="${e(st.mail_from)}" placeholder="${e(st.site_name || 'Affinexa')} <no-reply@affinexa.courses>">
+    <p class="hint">Must use the domain you verified in Resend. Replies go to your support email (${e(st.support_email)}).</p>
+    <div class="row" style="margin-top:14px"><button class="btn" name="a" value="save">Save</button>${pay.has_resend ? '<button class="btn ghost" name="a" value="test"><i data-lucide="send"></i>Send test email to me</button>' : ''}</div></form>
+  <form class="card" id="f-kinds"><h3 style="margin-top:0">Which emails to send</h3>
+    ${MAIL_KINDS.map(([k, l]) => `<label class="switch"><span>${l}</span><input type="checkbox" name="${k}" ${st['email_' + k] !== 'false' ? 'checked' : ''}></label>`).join('')}
+    <button class="btn" style="margin-top:14px">Save</button></form></div>
+  <h2>Recent emails</h2>
+  ${!log.length ? empty('mail', 'No emails yet.') : `<div class="tbl"><table><tr><th>Time</th><th>To</th><th>Type</th><th>Subject</th><th>Status</th></tr>
+  ${log.map((r) => `<tr><td class="small">${dt(r.created_at)}</td><td class="small">${e(r.to_email)}</td><td><span class="badge">${e(r.kind)}</span></td><td class="small">${e(r.subject)}</td><td>${badge(r.status)}</td></tr>`).join('')}</table></div>
+  <p class="small muted">"sent" = accepted by Resend. Delivery results are kept for about 6 hours; older ones stay "queued" here.</p>`}`, () => {
+    onSubmit('#f-mail', async (d, form, btn) => {
+      if (btn?.value === 'test') { await q(sb.rpc('admin_test_email')); toast('Test email sent to ' + S.me.email + '. Check the list below in a few seconds.'); setTimeout(() => go('#/admin/emails'), 4000); return; }
+      if (d.key.trim()) { if (!/^re_/.test(d.key.trim())) throw new Error('Resend API keys start with re_'); await q(sb.rpc('admin_set_secret', { p_key: 'resend_api_key', p_value: d.key.trim() })); }
+      await q(sb.from('settings').upsert({ key: 'mail_from', value: d.mail_from.trim() }));
+      await loadBase(); toast('Email settings saved.'); go('#/admin/emails');
+    });
+    onSubmit('#f-kinds', async (d) => {
+      await q(sb.from('settings').upsert(MAIL_KINDS.map(([k]) => ({ key: 'email_' + k, value: d[k] ? 'true' : 'false' }))));
+      await loadBase(); toast('Saved.'); go('#/admin/emails');
+    });
   });
 }

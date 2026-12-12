@@ -1,50 +1,57 @@
-import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg } from './core.js';
+import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, rich, edited } from './core.js?v=5';
 
 const P = (html, after) => ({ layout: 'public', html, after });
 
 // ---------------- Home ----------------
+const STRIP_ICONS = ['play-circle', 'clipboard-check', 'link', 'smartphone', 'infinity', 'award', 'arrow-up-circle', 'shield-check', 'star', 'zap', 'users', 'target'];
+const scrollPk = "javascript:document.getElementById('packages').scrollIntoView({behavior:'smooth'})";
+function heroArt(st, stats) {
+  const tiles = `<div class="tile t1"><i data-lucide="palette"></i></div><div class="tile t2"><i data-lucide="instagram"></i></div><div class="tile t3"><i data-lucide="youtube"></i></div>
+    <div class="tile t4"><i data-lucide="bar-chart-3"></i></div><div class="tile t5"><i data-lucide="code-2"></i></div><div class="tile t6"><i data-lucide="bot"></i></div>`;
+  const minis = `<div class="mini m1"><span class="muted">Courses</span><b class="acc">${stats.courses}+</b></div><div class="mini m2"><span class="muted">Access</span><b>Lifetime</b></div>`;
+  if (!st.hero_image) return `<div class="hero-art"><div class="panel-o"></div><div class="big"><div class="disc"><i data-lucide="graduation-cap"></i></div></div>${tiles}${minis}</div>`;
+  // Full-size rectangular picture (not cropped into a circle)
+  return `<div class="hero-art rect"><div class="frame"><img src="${e(st.hero_image)}" alt="${e(st.teacher_name || st.site_name)}" loading="eager"></div>
+    ${st.teacher_name ? `<div class="teacher-tag"><b>${e(st.teacher_name)}</b>${e(st.teacher_role || 'Lead Mentor')}</div>` : ''}</div>`;
+}
+const faqList = () => T('faq').trim().split(/\n\s*\n/).map((b) => { const [qq, ...a] = b.trim().split('\n'); return { q: qq.trim(), a: a.join('\n').trim() }; }).filter((x) => x.q);
+
 export async function home() {
   const st = S.settings;
-  const [courses, stats, reviews, lessonCounts] = await Promise.all([
+  const [courses, stats, reviews] = await Promise.all([
     q(sb.from('courses').select('id,title,package_id').order('id')),
     q(sb.rpc('public_stats')),
     q(sb.from('reviews').select('*').order('id', { ascending: false }).limit(6)),
-    Promise.resolve(null),
   ]);
   const pk = activePackages().map((p) => ({ ...p, courses: courses.filter((c) => c.package_id === p.id) }));
-  const strip = ['RECORDED LESSONS|play-circle', 'PRACTICAL TASKS|clipboard-check', 'AFFILIATE PROGRAM|link', 'LEARN ON MOBILE|smartphone', 'LIFETIME ACCESS|infinity', 'CERTIFICATE OF COMPLETION|award', 'UPGRADE ANYTIME|arrow-up-circle', 'SECURE PAYMENTS|shield-check'];
+  const strip = T('strip').split(',').map((x) => x.trim()).filter(Boolean);
+  const full = st.hero_image && st.hero_layout === 'full';
+  const feat = (n, icon) => `<div class="card feat"><div class="ico"><i data-lucide="${icon}"></i></div><h3>${e(T(`f${n}_title`))}</h3><p>${e(T(`f${n}_text`))}</p></div>`;
+  const step = (n, icon) => `<div class="step"><span class="n">0${n}</span><div class="ico"><i data-lucide="${icon}"></i></div><h3>${e(T(`s${n}_title`))}</h3><p>${e(T(`s${n}_text`))}</p></div>`;
   return P(`
-<div class="hero"><div class="wrap">
-  <div><span class="chip"><i class="dot"></i> India's practical skills platform</span>
-    <h1>Learn Skills Today,<br>Build Your <span class="acc">Income</span> Tomorrow</h1>
-    <p class="lead">Step-by-step digital skill programs in marketing, communication, finance and tech. Learn at your own pace, build real work, and grow from anywhere.</p>
-    <div class="ctas"><a class="btn" href="#/checkout">Start Learning Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="javascript:document.getElementById('packages').scrollIntoView({behavior:'smooth'})">View Courses</a></div></div>
-  <div class="hero-art"><div class="panel-o"></div><div class="big">${st.hero_image ? `<div class="disc photo"><img src="${e(st.hero_image)}" alt="${e(st.teacher_name || 'Mentor')}" loading="eager"></div>` : '<div class="disc"><i data-lucide="graduation-cap"></i></div>'}</div>
-    ${st.hero_image && st.teacher_name ? `<div class="teacher-tag"><b>${e(st.teacher_name)}</b>${e(st.teacher_role || 'Lead Mentor')}</div>` : ''}
-    <div class="tile t1"><i data-lucide="palette"></i></div><div class="tile t2"><i data-lucide="instagram"></i></div><div class="tile t3"><i data-lucide="youtube"></i></div>
-    <div class="tile t4"><i data-lucide="bar-chart-3"></i></div><div class="tile t5"><i data-lucide="code-2"></i></div><div class="tile t6"><i data-lucide="bot"></i></div>
-    <div class="mini m1"><span class="muted">Courses</span><b class="acc">${stats.courses}+</b></div><div class="mini m2"><span class="muted">Access</span><b>Lifetime</b></div></div>
+<div class="hero${full ? ' full' : ''}"><div class="wrap">
+  <div><span class="chip"><i class="dot"></i> ${e(T('hero_chip'))}</span>
+    <h1>${H('hero_title')}</h1>
+    <p class="lead">${e(T('hero_lead'))}</p>
+    <div class="ctas"><a class="btn" href="#/checkout">${e(T('hero_btn1'))} <i data-lucide="arrow-right"></i></a><a class="btn alt" href="${scrollPk}">${e(T('hero_btn2'))}</a></div></div>
+  ${heroArt(st, stats)}
 </div>
-<div class="marquee"><div class="track">${[0, 1].map(() => strip.map((x) => { const [t, i] = x.split('|'); return `<span><i data-lucide="${i}"></i>${t}</span>`; }).join('')).join('')}</div></div></div>
+<div class="marquee"><div class="track">${[0, 1].map(() => strip.map((t, i) => `<span><i data-lucide="${STRIP_ICONS[i % STRIP_ICONS.length]}"></i>${e(t.toUpperCase())}</span>`).join('')).join('')}</div></div></div>
 
 <section><div class="wrap">
-  <div class="sec-title"><span class="eyebrow">Why choose us</span><h2>Reach Your Goals With <span class="acc">${e(st.site_name)}</span></h2><p>Everything you need to go from beginner to confident, in one place.</p></div>
-  <div class="grid g3">
-    <div class="card feat"><div class="ico"><i data-lucide="presentation"></i></div><h3>Mentor-Made Lessons</h3><p>Lessons built by practitioners who do this work every day, explained in simple language.</p></div>
-    <div class="card feat"><div class="ico"><i data-lucide="layers"></i></div><h3>Structured Programs</h3><p>Every package is a clear path: watch, practise the task, move to the next skill.</p></div>
-    <div class="card feat"><div class="ico"><i data-lucide="award"></i></div><h3>Completion Certificate</h3><p>Show what you learned with a certificate you can share on your profile and resume.</p></div>
-  </div></div></section>
+  <div class="sec-title"><span class="eyebrow">${e(T('why_eyebrow'))}</span><h2>${H('why_title')}</h2><p>${e(T('why_sub'))}</p></div>
+  <div class="grid g3">${feat(1, 'presentation')}${feat(2, 'layers')}${feat(3, 'award')}</div></div></section>
 
-<section id="packages" style="background:#fff;border-top:1px solid #ececf3;border-bottom:1px solid #ececf3"><div class="wrap">
-  <div class="sec-head"><div><span class="eyebrow">Packages</span><h2>Pick Your <span class="acc">Package</span></h2></div><p>Choose the package that fits your goals and budget. Upgrade later by paying only the difference.</p></div>
-  <div class="pkgs">${pk.map((p) => `<div class="pkg">${banner(p)}<div class="body"><h3>${e(p.name)} Package</h3><div class="inc">INCLUDED COURSES</div>
+<section id="packages" style="background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><div class="wrap">
+  <div class="sec-head"><div><span class="eyebrow">${e(T('pk_eyebrow'))}</span><h2>${H('pk_title')}</h2></div><p>${e(T('pk_sub'))}</p></div>
+  <div class="pkgs">${pk.map((p) => `<div class="pkg"><a href="#/package/${p.id}" style="color:inherit">${banner(p)}</a><div class="body"><h3>${e(p.name)} Package</h3><div class="inc">INCLUDED COURSES</div>
     <ul>${p.courses.map((c) => `<li>${e(c.title)}</li>`).join('')}</ul>
     <div class="meta"><span><i data-lucide="book-open"></i>${p.courses.length} courses</span><span><i data-lucide="infinity"></i>Lifetime access</span></div>
     <div class="foot"><div class="price">${inr(p.price)}</div><a class="btn sm" href="#/checkout?pkg=${p.id}">Enroll Now <i data-lucide="arrow-right"></i></a></div></div></div>`).join('')}</div>
 </div></section>
 
 <section><div class="wrap">
-  <div class="sec-title"><span class="eyebrow">Our impact</span><h2>Growing Every Day, <span class="acc">Built on Results</span></h2></div>
+  <div class="sec-title"><span class="eyebrow">Our impact</span><h2>${H('impact_title')}</h2></div>
   <div class="impact">
     <div><div class="ico"><i data-lucide="users"></i></div><b data-count="${stats.students}">0+</b><div class="lbl">Learners Enrolled</div><div class="sub">and growing every week</div></div>
     <div><div class="ico"><i data-lucide="book-open"></i></div><b data-count="${stats.courses}">0+</b><div class="lbl">Courses</div><div class="sub">updated regularly</div></div>
@@ -52,35 +59,24 @@ export async function home() {
     <div><div class="ico"><i data-lucide="package"></i></div><b data-count="${stats.packages}">0+</b><div class="lbl">Packages</div><div class="sub">for every budget</div></div>
   </div></div></section>
 
-<div class="band"><div class="wrap"><div><h2>Ready to level up your skills?</h2><p>Join ${e(st.site_name)} today and learn from people who do the work.</p></div>
-  <div class="row"><a class="btn" href="#/checkout">Enroll Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="javascript:document.getElementById('packages').scrollIntoView({behavior:'smooth'})">View Courses</a></div></div></div>
+<div class="band"><div class="wrap"><div><h2>${e(T('band_title'))}</h2><p>${e(T('band_text'))}</p></div>
+  <div class="row"><a class="btn" href="#/checkout">Enroll Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="${scrollPk}">${e(T('hero_btn2'))}</a></div></div></div>
 
 <section><div class="wrap">
-  <div class="sec-title"><span class="eyebrow">How it works</span><h2>Begin Your <span class="acc">Learning Journey</span> Today</h2><p>Four simple steps from sign-up to new skills.</p></div>
-  <div class="grid g4">
-    <div class="step"><span class="n">01</span><div class="ico"><i data-lucide="user-plus"></i></div><h3>Create Your Account</h3><p>Sign up in a minute with your name, email and mobile number.</p></div>
-    <div class="step"><span class="n">02</span><div class="ico"><i data-lucide="search"></i></div><h3>Pick a Package</h3><p>Compare packages and choose the skills you want to learn first.</p></div>
-    <div class="step"><span class="n">03</span><div class="ico"><i data-lucide="play"></i></div><h3>Learn Step by Step</h3><p>Watch recorded lessons and complete the practical tasks.</p></div>
-    <div class="step"><span class="n">04</span><div class="ico"><i data-lucide="trophy"></i></div><h3>Apply &amp; Grow</h3><p>Use your skills for work, freelancing or your own business.</p></div>
-  </div></div></section>
+  <div class="sec-title"><span class="eyebrow">How it works</span><h2>${H('steps_title')}</h2><p>${e(T('steps_sub'))}</p></div>
+  <div class="grid g4">${step(1, 'user-plus')}${step(2, 'search')}${step(3, 'play')}${step(4, 'trophy')}</div></div></section>
 
-${reviews.length ? `<section style="padding-top:0"><div class="wrap"><div class="sec-title"><span class="eyebrow">Reviews</span><h2>What Our <span class="acc">Learners Say</span></h2></div>
-  <div class="grid g3">${reviews.map((r) => `<div class="review"><div class="stars">${'★'.repeat(r.rating)}<span style="color:#d4d4dc">${'★'.repeat(5 - r.rating)}</span></div><p>“${e(r.text)}”</p>
+${reviews.length ? `<section style="padding-top:0"><div class="wrap"><div class="sec-title"><span class="eyebrow">Reviews</span><h2>${H('reviews_title')}</h2></div>
+  <div class="grid g3">${reviews.map((r) => `<div class="review"><div class="stars">${'★'.repeat(r.rating)}<span style="color:var(--line)">${'★'.repeat(5 - r.rating)}</span></div><p>“${e(r.text)}”</p>
   <div class="who"><div class="av">${e(r.name[0].toUpperCase())}</div><div><b style="font-size:14px">${e(r.name)}</b><div class="small muted">${e(r.role)}</div></div></div></div>`).join('')}</div></div></section>` : ''}
 
 <section style="padding-top:${reviews.length ? 20 : 0}px"><div class="wrap faq">
-  <div><span class="eyebrow">FAQ</span><h2 style="font-size:clamp(28px,3.4vw,42px);margin:0 0 12px;font-weight:800">Common <span class="acc">Questions</span></h2>
-    <p class="muted">Can't find your answer? Our team is happy to help.</p><a class="btn alt" href="#/contact" style="margin-top:12px"><i data-lucide="headphones"></i> Contact support</a></div>
-  <div>
-    <details open><summary>What is ${e(st.site_name)}?</summary><p>${e(st.site_name)} is an online learning platform with recorded courses on digital marketing, communication, personal finance and technology.</p></details>
-    <details><summary>What do I get after paying?</summary><p>Instant access to every course in your package and all packages below it, for life, from your dashboard.</p></details>
-    <details><summary>Can I upgrade later?</summary><p>Yes. Upgrade to any higher package from your dashboard by paying only the price difference.</p></details>
-    <details><summary>How does the affiliate program work?</summary><p>Every member gets a referral code and links. When someone buys through your link, you earn the fixed commission set for that package. Commission is paid only on your own direct referrals.</p></details>
-    <details><summary>How do I withdraw my earnings?</summary><p>Add your UPI ID or bank details in your profile and send a withdrawal request. Our team processes it manually.</p></details>
-  </div></div></section>
+  <div><span class="eyebrow">FAQ</span><h2 style="font-size:clamp(28px,3.4vw,42px);margin:0 0 12px;font-weight:800">${H('faq_title')}</h2>
+    <p class="muted">${e(T('faq_sub'))}</p><a class="btn alt" href="#/contact" style="margin-top:12px"><i data-lucide="headphones"></i> Contact support</a></div>
+  <div>${faqList().map((f, i) => `<details ${i === 0 ? 'open' : ''}><summary>${e(f.q)}</summary>${rich(f.a)}</details>`).join('')}</div></div></section>
 
-<div class="wrap" style="margin-bottom:80px"><div class="card center" style="padding:56px 24px;background:radial-gradient(500px 220px at 50% 0,rgba(109,40,217,.12),transparent 70%),#fff">
-  <h2 style="font-size:clamp(26px,3vw,36px);margin:0 0 18px;font-weight:800">Ready to transform your career?</h2><a class="btn" href="#/checkout">Get started today <i data-lucide="arrow-right"></i></a></div></div>`);
+<div class="wrap" style="margin-bottom:80px"><div class="card center" style="padding:56px 24px;background:radial-gradient(500px 220px at 50% 0,rgba(109,40,217,.12),transparent 70%),var(--card)">
+  <h2 style="font-size:clamp(26px,3vw,36px);margin:0 0 18px;font-weight:800">${e(T('cta_title'))}</h2><a class="btn" href="#/checkout">${e(T('cta_btn'))} <i data-lucide="arrow-right"></i></a></div></div>`);
 }
 
 // ---------------- Package ----------------
@@ -104,38 +100,25 @@ export async function pkg({ id }) {
 export const message = (title, msg) => P(`<div class="page-hero" style="padding:120px 0"><div class="wrap"><h1>${e(title)}</h1><p>${e(msg)}</p><a class="btn" href="#/" style="margin-top:20px">Go home</a></div></div>`);
 
 export function about() {
-  const st = S.settings;
-  return P(`<div class="page-hero"><div class="wrap"><span class="eyebrow">About us</span><h1>About <span class="acc">${e(st.site_name)}</span></h1><p>An online learning platform focused on practical digital skills: marketing, communication, personal finance and technology.</p></div></div>
-  <section style="padding-top:30px"><div class="wrap"><div class="grid g3">
-    <div class="card feat"><div class="ico"><i data-lucide="target"></i></div><h3>Our mission</h3><p>Make job-ready and business-ready skills affordable for every student and working person in India.</p></div>
-    <div class="card feat"><div class="ico"><i data-lucide="eye"></i></div><h3>Our vision</h3><p>A country where anyone with a phone and the will to learn can build a skill that pays.</p></div>
-    <div class="card feat"><div class="ico"><i data-lucide="heart-handshake"></i></div><h3>How we teach</h3><p>Short recorded lessons, clear practical tasks, and upgrades that build on what you already learned.</p></div></div></div></section>`);
+  const box = (n, icon) => `<div class="card feat"><div class="ico"><i data-lucide="${icon}"></i></div><h3>${e(T(`a${n}_title`))}</h3><p>${e(T(`a${n}_text`))}</p></div>`;
+  return P(`<div class="page-hero"><div class="wrap"><span class="eyebrow">About us</span><h1>${H('about_title')}</h1><p>${e(T('about_lead'))}</p></div></div>
+  <section style="padding-top:30px"><div class="wrap"><div class="grid g3">${box(1, 'target')}${box(2, 'eye')}${box(3, 'heart-handshake')}</div>
+  ${T('about_body').trim() ? `<div class="prose" style="margin-top:40px">${rich(T('about_body'))}</div>` : ''}</div></section>`);
 }
 export function contact() {
   const st = S.settings;
-  return P(`<div class="page-hero"><div class="wrap"><span class="eyebrow">Contact</span><h1>Get in <span class="acc">touch</span></h1><p>Questions about packages, payments or your account? We're here to help.</p></div></div>
+  return P(`<div class="page-hero"><div class="wrap"><span class="eyebrow">Contact</span><h1>${H('contact_title')}</h1><p>${e(T('contact_lead'))}</p></div></div>
   <section style="padding-top:30px"><div class="wrap"><div class="grid g3">
     <div class="card feat"><div class="ico"><i data-lucide="mail"></i></div><h3>Email</h3><p><a href="mailto:${e(st.support_email)}">${e(st.support_email)}</a></p></div>
     <div class="card feat"><div class="ico"><i data-lucide="phone"></i></div><h3>Phone</h3><p>${e(st.support_phone)}</p></div>
     <div class="card feat"><div class="ico"><i data-lucide="message-circle"></i></div><h3>WhatsApp</h3><p>Fastest way to reach us.</p><a class="btn sm green" style="margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${e(st.whatsapp)}">Chat on WhatsApp</a></div>
-  </div></div></section>`);
+  </div>${st.address ? `<div class="card" style="margin-top:20px"><div class="contact-line"><i data-lucide="map-pin"></i><span>${e(st.address)}</span></div></div>` : ''}</div></section>`);
 }
 export function legal({ slug }) {
-  const st = S.settings;
   const title = { terms: 'Terms & Conditions', privacy: 'Privacy Policy', refund: 'Refund Policy' }[slug];
-  const c = `${e(st.support_email)} · ${e(st.support_phone)}`;
-  const body = {
-    terms: `<h2>1. Using ${e(st.site_name)}</h2><p>By creating an account you agree to these terms. You must give correct details and keep your password private. One account is for one person.</p>
-      <h2>2. Courses and access</h2><p>After successful payment you get access to the courses of your package and lower packages for as long as the platform runs. Content is for your personal learning; sharing, downloading or reselling it is not allowed.</p>
-      <h2>3. Affiliate program</h2><p>Members can share referral links. A fixed commission is credited only for direct sales made through your own link, after the buyer's payment is confirmed. Earnings depend entirely on your own effort; no income is promised or guaranteed. Spam, false claims or misleading promotion will lead to account suspension and loss of unpaid commission.</p>
-      <h2>4. Payouts</h2><p>Withdrawals are processed manually to the UPI or bank account in your profile, subject to the minimum amount and applicable taxes (TDS where required).</p><h2>5. Contact</h2><p>${c}</p>`,
-    privacy: `<h2>What we collect</h2><p>Name, email, mobile number, payment references and, if you add them, payout details (UPI or bank).</p>
-      <h2>How we use it</h2><p>To run your account, deliver courses, process payments and commissions, and contact you about your account. Payments are processed by Razorpay; we do not store card details.</p>
-      <h2>Sharing</h2><p>Your name, email, phone, package and join date are visible to the member who referred you. We do not sell your data.</p><h2>Contact</h2><p>To update or delete your data, write to ${e(st.support_email)}.</p>`,
-    refund: `<h2>Refunds</h2><p>Because course access is digital and given instantly, purchases are generally non-refundable. If you were charged twice or paid but did not get access, contact us within 7 days and we will fix it or refund the extra amount to the original payment method within 7–10 working days.</p><h2>Contact</h2><p>${c}</p>`,
-  }[slug];
+  const own = edited(slug);
   return P(`<div class="page-hero"><div class="wrap"><span class="eyebrow">Legal</span><h1>${title}</h1></div></div>
-  <section style="padding-top:20px"><div class="wrap prose"><p class="flash error">Template text — have it reviewed and edited for your business before going live.</p>${body}</div></section>`);
+  <section style="padding-top:20px"><div class="wrap prose">${own ? '' : (S.me && S.me.role === 'admin' ? '<p class="flash error">Admin note: this is template text. Edit it in Admin → Website Editor → Legal pages.</p>' : '')}${rich(T(slug))}</div></section>`);
 }
 
 // ---------------- Auth ----------------

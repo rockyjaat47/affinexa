@@ -1,4 +1,5 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen } from './core.js';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme } from './core.js?v=5';
+const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const U = (html, after) => ({ layout: 'user', html, after });
 const wallet = async () => { const w = await q(sb.rpc('wallet')); return { ...w, available: w.earned - w.withdrawn - w.pending }; };
@@ -17,7 +18,7 @@ export async function dashboard(_, query) {
     chart.push({ l: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), s: com.filter((c) => new Date(c.created_at).toDateString() === key).reduce((a, c) => a + c.amount, 0) });
   }
   const me = S.me;
-  return U(`<div class="profile-card"><span class="ribbon">${e(S.myPkg?.name)} Package</span><div class="pav">${e(me.name[0]?.toUpperCase())}</div>
+  return U(`<div class="profile-card"><span class="ribbon">${e(S.myPkg?.name)} Package</span><a href="#/user/profile" title="Change photo">${avatar(me, 'pav')}</a>
     <div><h2>${e(me.name)}</h2><div class="id">ID: ${e(me.ref_code)} <input type="hidden" id="myid" value="${e(me.ref_code)}"><button class="copy-mini" data-copy="myid" title="Copy"><i data-lucide="copy"></i></button></div></div></div>
   <div class="grid g4">${stat('s1', inr(sum(1)) + ' /-', "Today's revenue", '#/user/earnings')}${stat('s2', inr(sum(7)) + ' /-', '7 days revenue', '#/user/earnings')}
     ${stat('s3', inr(sum(30)) + ' /-', '30 days revenue', '#/user/earnings')}${stat('s4', inr(w.earned) + ' /-', 'All time revenue', '#/user/earnings')}</div>
@@ -28,17 +29,19 @@ export async function dashboard(_, query) {
     <div class="card"><h3 style="margin:0 0 4px">Wallet</h3><span class="small muted">Available to withdraw</span>
       <div style="font-size:34px;font-weight:800;margin:10px 0" class="acc">${inr(w.available)}</div>
       <div class="small" style="display:grid;gap:8px;margin-bottom:18px"><div class="row between"><span class="muted">Pending withdrawal</span><b>${inr(w.pending)}</b></div>
-        <div class="row between"><span class="muted">Paid out</span><b>${inr(w.withdrawn)}</b></div><div class="row between"><span class="muted">Direct team</span><b>${team.filter((t) => t.status === 'active').length}</b></div></div>
+        <div class="row between"><span class="muted">Paid out</span><b>${inr(w.withdrawn)}</b></div><div class="row between"><span class="muted">Direct team</span><b>${team.filter((t) => t.status === 'active').length}</b></div>
+        <div class="row between"><span class="muted">Active commission</span><b>${inr(com.filter((c) => c.level !== 'passive').reduce((a, c) => a + c.amount, 0))}</b></div>
+        <div class="row between"><span class="muted">Passive commission</span><b>${inr(com.filter((c) => c.level === 'passive').reduce((a, c) => a + c.amount, 0))}</b></div></div>
       <div class="row"><a class="btn sm" href="#/user/withdrawals"><i data-lucide="wallet"></i>Withdraw</a><a class="btn sm ghost" href="#/user/affiliate-links"><i data-lucide="link"></i>Get links</a></div></div></div>
   <div class="card" style="margin-top:22px"><h3 style="margin-top:0">Recent commissions</h3>
     ${!com.length ? '<p class="muted" style="margin:0">No sales yet. Share your <a href="#/user/affiliate-links">affiliate links</a> to start earning.</p>'
-      : `<div class="tbl"><table><tr><th>Date</th><th>Buyer</th><th>Package</th><th class="right">Commission</th></tr>${com.slice(0, 5).map((r) => `<tr><td>${dt(r.created_at, false)}</td><td>${e(r.buyer)}</td><td>${e(r.pkg)}</td><td class="right acc"><b>${inr(r.amount)}</b></td></tr>`).join('')}</table></div>`}</div>`,
+      : `<div class="tbl"><table><tr><th>Date</th><th>Buyer</th><th>Package</th><th>Kind</th><th class="right">Commission</th></tr>${com.slice(0, 5).map((r) => `<tr><td>${dt(r.created_at, false)}</td><td>${e(r.buyer)}</td><td>${e(r.pkg)}</td><td>${lvl(r.level)}</td><td class="right acc"><b>${inr(r.amount)}</b></td></tr>`).join('')}</table></div>`}</div>`,
   async () => {
     await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
     const ctx = document.getElementById('ch'); if (!ctx) return;
     const g = ctx.getContext('2d').createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(109,40,217,.28)'); g.addColorStop(1, 'rgba(109,40,217,0)');
     new window.Chart(ctx, { type: 'line', data: { labels: chart.map((x) => x.l), datasets: [{ data: chart.map((x) => x.s), borderColor: '#6d28d9', backgroundColor: g, fill: true, tension: 0.35, pointBackgroundColor: '#6d28d9' }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#f1f0f7' }, ticks: { color: '#7a7790' } }, y: { beginAtZero: true, grid: { color: '#f1f0f7' }, ticks: { color: '#7a7790', callback: (v) => '₹' + v } } } } });
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: theme() === 'dark' ? '#2b2740' : '#f1f0f7' }, ticks: { color: '#7a7790' } }, y: { beginAtZero: true, grid: { color: theme() === 'dark' ? '#2b2740' : '#f1f0f7' }, ticks: { color: '#7a7790', callback: (v) => '₹' + v } } } } });
   });
 }
 
@@ -67,10 +70,12 @@ export function links() {
     ${shareRow(refLink(), 'Learn practical skills online')}</div>
   <h3 style="margin:28px 0 12px">Package Links <span class="badge">${activePackages().length}</span></h3>
   <div style="display:grid;gap:12px">${activePackages().map((p) => `<div class="link-card"><div class="l"><div class="sw banner ${bclass(p)}" style="aspect-ratio:1;padding:0;display:grid;place-items:center"><i data-lucide="${picon(p)}" style="position:relative;z-index:1"></i></div>
-    <div><b>${e(p.name)} Package</b><div class="small muted">Direct package link · you earn <span class="acc">${inr(p.commission)}</span></div></div></div>
+    <div><b>${e(p.name)} Package</b><div class="small muted">Direct package link · active <span class="acc">${inr(p.commission)}</span>${p.passive_commission ? ` · passive <span class="acc">${inr(p.passive_commission)}</span>` : ''}</div></div></div>
     <div class="copy"><input id="l${p.id}" readonly value="${e(refLink(p.id))}"><button class="btn sm" data-copy="l${p.id}"><i data-lucide="copy"></i>Copy Link</button></div>
     ${shareRow(refLink(p.id), `${p.name} Package — ${inr(p.price)}`)}</div>`).join('')}</div>
-  <p class="small muted" style="margin-top:16px">Commission is paid only on sales made directly through your own links.</p>`, () => {
+  <div class="card" style="margin-top:20px"><h3 style="margin-top:0">How you earn</h3>
+    <p class="small" style="margin:0 0 6px"><span class="badge lv-active">Active</span> When someone buys through <b>your</b> link, you get the active commission.</p>
+    <p class="small" style="margin:0"><span class="badge lv-passive">Passive</span> When a member <b>you referred</b> sells a package with their link, you also get the passive commission.</p></div>`, () => {
     document.querySelectorAll('[data-share]').forEach((b) => (b.onclick = async () => {
       const url = b.dataset.share, title = b.dataset.title;
       if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch { /* closed */ } return; }
@@ -142,7 +147,7 @@ export async function team(_, query) {
   <form class="row" id="f-s"><input name="q" value="${e(qs)}" placeholder="Search name, ID, phone or email" style="max-width:280px"><button class="btn sm">Search</button></form></div>
   ${!rows.length ? empty('users', all.length ? 'No members match this filter.' : 'Nobody yet. Share your <a href="#/user/affiliate-links">affiliate links</a>!') : `<div class="tbl"><table>
   <tr><th>Member</th><th>Contact</th><th>Package</th><th>Joined</th><th>Activated</th><th>Status</th><th>Online</th><th class="right">You earned</th><th></th></tr>
-  ${rows.map((t) => `<tr><td><b>${e(t.name || '—')}</b><div class="small muted">ID: ${e(t.ref_code)}</div></td>
+  ${rows.map((t) => `<tr><td><div class="row" style="gap:10px;flex-wrap:nowrap">${avatar(t, 'mini-av')}<div><b>${e(t.name || '—')}</b><div class="small muted">ID: ${e(t.ref_code)}</div></div></div></td>
     <td class="small">${e(t.phone || '—')}<br>${e(t.email)}</td><td>${t.status === 'pending' ? '<span class="muted">—</span>' : e(t.pkg)}</td>
     <td class="small">${dt(t.created_at, false)}</td><td class="small">${t.activated_at ? dt(t.activated_at, false) : '—'}</td>
     <td><span class="badge ${t.status}">${t.status === 'pending' ? 'Not paid' : t.status}</span></td><td>${seen(t.last_seen)}</td>
@@ -169,9 +174,10 @@ export async function leaderboard(_, query) {
 // ---------------- Money ----------------
 export async function earnings() {
   const [rows, w] = await Promise.all([q(sb.rpc('my_commissions')), wallet()]);
-  return U(`<h1>Earnings</h1><div class="grid g3" style="margin-bottom:20px">${stat('s4', inr(w.earned), 'Total earned')}${stat('s2', inr(w.available), 'Available')}${stat('s1', inr(w.withdrawn), 'Paid out')}</div>
-  ${!rows.length ? empty('bar-chart-3', 'No commissions yet.') : `<div class="tbl"><table><tr><th>Date</th><th>Buyer</th><th>Package</th><th>Type</th><th class="right">Commission</th></tr>
-  ${rows.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${e(r.buyer)}</td><td>${e(r.pkg)}</td><td>${e(r.type)}</td><td class="right">${inr(r.amount)}</td></tr>`).join('')}</table></div>`}`);
+  const sumL = (l) => rows.filter((r) => (l === 'passive') === (r.level === 'passive')).reduce((a, r) => a + r.amount, 0);
+  return U(`<h1>Earnings</h1><div class="grid g4" style="margin-bottom:20px">${stat('s4', inr(w.earned), 'Total earned')}${stat('s3', inr(sumL('active')), 'Active commission')}${stat('s1', inr(sumL('passive')), 'Passive commission')}${stat('s2', inr(w.available), 'Available')}</div>
+  ${!rows.length ? empty('bar-chart-3', 'No commissions yet.') : `<div class="tbl"><table><tr><th>Date</th><th>Buyer</th><th>Package</th><th>Order</th><th>Kind</th><th class="right">Commission</th></tr>
+  ${rows.map((r) => `<tr><td>${dt(r.created_at)}</td><td>${e(r.buyer)}</td><td>${e(r.pkg)}</td><td>${e(r.type)}</td><td>${lvl(r.level)}</td><td class="right">${inr(r.amount)}</td></tr>`).join('')}</table></div>`}`);
 }
 export async function withdrawals() {
   const [rows, w] = await Promise.all([q(sb.from('withdrawals').select('*').order('id', { ascending: false })), wallet()]);
@@ -193,7 +199,7 @@ export async function payouts() {
 export async function walletHistory() {
   const [com, wd, w] = await Promise.all([q(sb.rpc('my_commissions')), q(sb.from('withdrawals').select('*').eq('status', 'paid')), wallet()]);
   let bal = 0;
-  const rows = com.map((c) => ({ at: c.created_at, amount: c.amount, kind: 'credit', info: `Commission from ${c.buyer} (${c.pkg})` }))
+  const rows = com.map((c) => ({ at: c.created_at, amount: c.amount, kind: 'credit', info: `${c.level === 'passive' ? 'Passive' : 'Active'} commission — ${c.buyer} (${c.pkg})` }))
     .concat(wd.map((x) => ({ at: x.processed_at || x.created_at, amount: x.amount, kind: 'debit', info: 'Withdrawal to ' + x.method })))
     .sort((a, b) => new Date(a.at) - new Date(b.at)).map((r) => ({ ...r, balance: (bal += r.kind === 'credit' ? r.amount : -r.amount) })).reverse();
   return U(`<div class="row between"><div><h1>Wallet History</h1><p class="muted" style="margin-top:0">Every credit and debit in your wallet.</p></div><a class="btn sm" href="#/user/withdrawals"><i data-lucide="wallet"></i>Withdraw</a></div>
@@ -213,19 +219,24 @@ export async function profile() {
   const payTo = me.upi_id ? 'UPI ' + e(me.upi_id) : me.account_no ? `${e(me.bank_name)} A/C ${e(me.account_no)}` : '<span class="muted">Not set</span>';
   return U(`<h1>My Profile</h1>
   <div class="grid g2" style="margin-bottom:20px">
-  <div class="card"><div class="row" style="gap:14px;margin-bottom:18px"><div class="pav-sm">${e((me.name || '?')[0].toUpperCase())}</div>
+  <div class="card"><div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, 'pav-sm')}
     <div><h3 style="margin:0">${e(me.name)}</h3><span class="online">Online</span></div></div>
     <dl class="kv"><dt>Member ID</dt><dd>${e(me.ref_code)}</dd><dt>Package</dt><dd>${e(S.myPkg?.name || '—')}</dd>
       <dt>Status</dt><dd><span class="badge ${me.status}">${me.status}</span></dd><dt>Email</dt><dd>${e(me.email)}</dd>
       <dt>Mobile</dt><dd>${e(me.phone || '—')}</dd><dt>Joined on</dt><dd>${dt(me.created_at, false)}</dd><dt>Payout to</dt><dd>${payTo}</dd></dl></div>
   <div class="card"><h3 style="margin-top:0">My Sponsor</h3>
-    ${sp ? `<div class="row" style="gap:14px;margin-bottom:18px"><div class="pav-sm">${e((sp.name || '?')[0].toUpperCase())}</div>
+    ${sp ? `<div class="row" style="gap:14px;margin-bottom:18px">${avatar(sp, 'pav-sm')}
       <div><b style="font-size:17px">${e(sp.name)}</b><div>${seen(sp.last_seen)}</div></div></div>
       <dl class="kv"><dt>Sponsor ID</dt><dd>${e(sp.ref_code)}</dd><dt>Package</dt><dd>${e(sp.pkg || '—')}</dd>
         <dt>Mobile</dt><dd>${e(sp.phone || '—')}</dd><dt>Email</dt><dd>${e(sp.email)}</dd></dl>
       ${sp.phone ? `<div class="row" style="margin-top:16px"><a class="btn sm green" target="_blank" rel="noopener" href="https://wa.me/91${ph10(sp.phone)}"><i data-lucide="message-circle"></i>WhatsApp</a>
         <a class="btn sm ghost" href="tel:+91${ph10(sp.phone)}"><i data-lucide="phone"></i>Call</a></div>` : ''}`
     : '<p class="muted" style="margin:0">You joined directly, without a sponsor.</p>'}</div></div>
+  <form class="card" id="f-photo" style="margin-bottom:20px"><h3 style="margin-top:0">Profile photo</h3>
+    <div class="avatar-edit"><div class="big" id="av-prev">${me.avatar_url ? `<img src="${e(me.avatar_url)}" alt="">` : e((me.name || '?')[0].toUpperCase())}</div>
+      <div style="flex:1;min-width:220px"><input name="file" id="av-file" type="file" accept="image/jpeg,image/png,image/webp">
+        <p class="hint">JPG, PNG or WebP, up to 2 MB. A square photo of your face looks best. Your sponsor and team can see it.</p>
+        <div class="row" style="margin-top:10px"><button class="btn sm" name="a" value="save"><i data-lucide="upload"></i>Upload photo</button>${me.avatar_url ? '<button class="btn sm ghost" name="a" value="remove">Remove</button>' : ''}</div></div></div></form>
   <div class="grid g2">
   <form class="card" id="f-prof"><h3 style="margin-top:0">Edit details</h3>${f('name', 'Name')}<label>Email</label><input value="${e(me.email)}" disabled>${f('phone', 'Mobile')}
     <h3>Payout details</h3><p class="small muted">Withdrawals go to UPI if set, otherwise bank.</p>${f('upi_id', 'UPI ID', 'name@upi')}${f('bank_name', 'Bank name')}${f('account_no', 'Account number')}${f('ifsc', 'IFSC')}
@@ -235,6 +246,17 @@ export async function profile() {
     onSubmit('#f-prof', async (d) => {
       await q(sb.from('profiles').update({ name: d.name.trim() || me.name, phone: d.phone.trim(), upi_id: d.upi_id.trim(), bank_name: d.bank_name.trim(), account_no: d.account_no.trim(), ifsc: d.ifsc.trim().toUpperCase() }).eq('id', me.id));
       await loadMe(); toast('Profile saved.'); go('#/user/profile');
+    });
+    const fi = document.getElementById('av-file');
+    fi.onchange = () => { const f = fi.files[0]; if (f) document.getElementById('av-prev').innerHTML = `<img src="${URL.createObjectURL(f)}" alt="">`; };
+    onSubmit('#f-photo', async (d, form, btn) => {
+      let url = '';
+      if (btn?.value !== 'remove') {
+        url = await uploadImage('avatars', me.id, form.file.files[0], 2);
+        if (!url) throw new Error('Choose a photo first.');
+      }
+      await q(sb.from('profiles').update({ avatar_url: url }).eq('id', me.id));
+      await loadMe(); toast(url ? 'Photo updated.' : 'Photo removed.'); go('#/user/profile');
     });
     onSubmit('#f-pw', async (d, form) => { await q(sb.auth.updateUser({ password: d.next })); form.reset(); toast('Password changed.'); });
   });

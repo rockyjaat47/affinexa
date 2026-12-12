@@ -1,13 +1,13 @@
-import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel } from './core.js';
-import * as pub from './pages-public.js';
-import * as usr from './pages-user.js';
-import * as adm from './pages-admin.js';
+import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel } from './core.js?v=5';
+import * as pub from './pages-public.js?v=5';
+import * as usr from './pages-user.js?v=5';
+import * as adm from './pages-admin.js?v=5';
 
 const app = document.getElementById('app');
 
 // [pattern, page, guard]  guard: undefined = public, 'login' = signed in, 'member' = paid member, 'admin'
 const ROUTES = [
-  ['', pub.home], ['pkg/:id', pub.pkg], ['about', pub.about], ['contact', pub.contact],
+  ['', pub.home], ['pkg/:id', pub.pkg], ['package/:id', pub.pkg], ['about', pub.about], ['contact', pub.contact],
   ['terms', () => pub.legal({ slug: 'terms' })], ['privacy', () => pub.legal({ slug: 'privacy' })], ['refund', () => pub.legal({ slug: 'refund' })],
   ['login', pub.login], ['forgot', pub.forgot], ['reset', pub.reset, 'login'], ['checkout', pub.checkout], ['pay/:id', pub.pay],
 
@@ -23,6 +23,7 @@ const ROUTES = [
   ['admin/commissions', adm.commissions, 'admin'], ['admin/withdrawals', adm.withdrawals, 'admin'], ['admin/packages', adm.packages, 'admin'],
   ['admin/courses', adm.courses, 'admin'], ['admin/course/:id', adm.course, 'admin'], ['admin/content', adm.content, 'admin'],
   ['admin/reviews', adm.reviews, 'admin'], ['admin/settings', adm.settings, 'admin'],
+  ['admin/website', adm.website, 'admin'], ['admin/emails', adm.emails, 'admin'],
 ];
 
 function match(path) {

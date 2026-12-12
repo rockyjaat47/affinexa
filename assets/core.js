@@ -1,4 +1,5 @@
 // Shared state, Supabase client, helpers and layouts
+import { TEXT } from './site-text.js?v=5';
 const cfg = window.AFX_CONFIG || {};
 export const configured = !!(cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR-'));
 export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
@@ -21,6 +22,49 @@ export const toEmbed = (u) => { const id = ytId(u); if (id) return `https://www.
 export const go = (hash) => { if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = hash; };
 export const icons = () => window.lucide && window.lucide.createIcons();
 export const errMsg = (err) => (err && (err.message || err.error_description)) || String(err);
+
+// Website text that admins can edit (Admin → Website). Empty setting = built-in default text.
+const fill = (t) => String(t).replace(/\{site\}/g, S.settings.site_name || 'Affinexa').replace(/\{email\}/g, S.settings.support_email || '').replace(/\{phone\}/g, S.settings.support_phone || '');
+export const edited = (key) => { const v = S.settings['txt_' + key]; return v != null && String(v).trim() !== ''; };
+export const T = (key, def) => fill(edited(key) ? S.settings['txt_' + key] : (def ?? TEXT[key] ?? ''));
+// Escaped text where [word] is shown in the accent colour.
+export const H = (key) => e(T(key)).replace(/\[([^\]]+)\]/g, '<span class="acc">$1</span>');
+// Plain text → safe HTML: blank line = new paragraph, "## Heading" = heading, "- item" = bullet.
+export function rich(text) {
+  return String(text || '').trim().split(/\n\s*\n/).map((blk) => {
+    const lines = blk.split('\n');
+    if (lines.every((l) => /^\s*-\s+/.test(l))) return '<ul>' + lines.map((l) => `<li>${e(l.replace(/^\s*-\s+/, ''))}</li>`).join('') + '</ul>';
+    if (/^##\s+/.test(lines[0])) return `<h2>${e(lines[0].replace(/^##\s+/, ''))}</h2>` + (lines.length > 1 ? `<p>${lines.slice(1).map(e).join('<br>')}</p>` : '');
+    return `<p>${lines.map(e).join('<br>')}</p>`;
+  }).join('');
+}
+
+// Profile photo or first letter. cls = CSS class of the round box (av, pav, pav-sm, mini-av).
+export const avatar = (p, cls = 'av') => (p && p.avatar_url
+  ? `<div class="${cls} img"><img src="${e(p.avatar_url)}" alt="" loading="lazy"></div>`
+  : `<div class="${cls}">${e(((p && p.name) || '?')[0].toUpperCase())}</div>`);
+
+// Upload an image file to Supabase Storage and return its public URL.
+export async function uploadImage(bucket, folder, file, maxMB) {
+  if (!file) return null;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Please choose a JPG, PNG or WebP image.');
+  if (file.size > maxMB * 1024 * 1024) throw new Error(`Image is larger than ${maxMB} MB.`);
+  const path = `${folder}/${Date.now()}.${file.type.split('/')[1].replace('jpeg', 'jpg')}`;
+  await q(sb.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: true }));
+  return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+// ---------- light / dark theme ----------
+export const theme = () => document.documentElement.getAttribute('data-theme') || 'light';
+export const themeBtn = () => `<button class="theme-btn" data-theme-toggle type="button" aria-label="Switch light / dark mode" title="Light / dark mode"><i data-lucide="moon" class="moon"></i><i data-lucide="sun" class="sun"></i></button>`;
+function wireTheme() {
+  document.querySelectorAll('[data-theme-toggle]').forEach((b) => (b.onclick = () => {
+    const next = theme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('afx_theme', next); } catch (_) {}
+    window.dispatchEvent(new Event('afx-theme'));
+  }));
+}
 
 export function toast(msg, type = 'success') {
   const t = document.createElement('div');
@@ -59,7 +103,9 @@ const brand = () => {
   const m = n.match(/^(.*?)([A-Z][a-z]+)$/);
   return `<a class="logo" href="#/"><span class="mark"><i data-lucide="graduation-cap"></i></span><span>${m && m[1] ? e(m[1]) + '<b>' + e(m[2]) + '</b>' : e(n.slice(0, 3)) + '<b>' + e(n.slice(3)) + '</b>'}</span></a>`;
 };
-export const banner = (p) => `<div class="banner ${bclass(p)}"><span class="tag">PACKAGE</span><div class="bname">${e(p.name)}<small>Package</small></div><div class="box"><i data-lucide="${picon(p)}"></i></div></div>`;
+export const banner = (p) => p.image_url
+  ? `<div class="banner photo ${bclass(p)}"><img src="${e(p.image_url)}" alt="${e(p.name)} Package" loading="lazy"><span class="tag">PACKAGE</span></div>`
+  : `<div class="banner ${bclass(p)}"><span class="tag">PACKAGE</span><div class="bname">${e(p.name)}<small>Package</small></div><div class="box"><i data-lucide="${picon(p)}"></i></div></div>`;
 
 export function publicPage(body) {
   const st = S.settings, me = S.me;
@@ -68,13 +114,13 @@ export function publicPage(body) {
       <div class="dd"><span>Courses <i data-lucide="chevron-down" style="width:15px;height:15px"></i></span>
         <div class="drop"><div>${activePackages().map((p) => `<a href="#/package/${p.id}">${e(p.name)} Package</a>`).join('')}</div></div></div>
       <a href="#/contact">Contact</a></nav>
-    <div class="nav-cta">${me ? `<a class="btn sm" href="${me.role === 'admin' ? '#/admin' : '#/user/dashboard'}"><i data-lucide="layout-dashboard"></i> Dashboard</a>`
+    <div class="nav-cta">${themeBtn()}${me ? `<a class="btn sm" href="${me.role === 'admin' ? '#/admin' : '#/user/dashboard'}"><i data-lucide="layout-dashboard"></i> Dashboard</a>`
       : `<a href="#/login">Login</a><a class="btn sm" href="#/checkout">Sign Up</a>`}
       <button class="burger" id="burger" aria-label="Menu"><i data-lucide="menu"></i></button></div>
   </div></header>
   ${body}
   <footer><div class="wrap"><div class="cols">
-    <div>${brand()}<p style="max-width:300px;margin-top:14px">${e(st.site_name)} is an online learning platform that helps you master practical digital skills and grow your income.</p>
+    <div>${brand()}<p style="max-width:300px;margin-top:14px">${e(T('footer_about'))}</p>
       <div class="social">${st.instagram ? `<a href="${e(st.instagram)}" target="_blank" rel="noopener" aria-label="Instagram"><i data-lucide="instagram"></i></a>` : ''}
       ${st.youtube ? `<a href="${e(st.youtube)}" target="_blank" rel="noopener" aria-label="YouTube"><i data-lucide="youtube"></i></a>` : ''}
       <a href="https://wa.me/${e(st.whatsapp)}" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-lucide="message-circle"></i></a></div></div>
@@ -83,11 +129,12 @@ export function publicPage(body) {
     <div><h4>CONTACT</h4><div class="contact-line"><i data-lucide="map-pin"></i><span>${e(st.address)}</span></div>
       <div class="contact-line"><i data-lucide="phone"></i><span>${e(st.support_phone)}</span></div>
       <div class="contact-line"><i data-lucide="mail"></i><a href="mailto:${e(st.support_email)}" style="padding:0">${e(st.support_email)}</a></div></div>
-  </div><div class="bottom"><span>© ${new Date().getFullYear()} ${e(st.site_name)}. All rights reserved.</span><span>Results depend on individual effort. No income is guaranteed.</span></div></div></footer>
+  </div><div class="bottom"><span>© ${new Date().getFullYear()} ${e(st.site_name)}. All rights reserved.</span><span>${e(T('footer_note'))}</span></div></div></footer>
   <a class="wa-float" href="https://wa.me/${e(st.whatsapp)}" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-lucide="message-circle"></i></a>
   <a class="to-top" href="javascript:scrollTo(0,0)" aria-label="Back to top"><i data-lucide="arrow-up"></i></a>`;
 }
 export function afterPublic() {
+  wireTheme();
   const b = document.getElementById('burger');
   if (b) b.onclick = () => document.getElementById('menu').classList.toggle('open');
   document.querySelectorAll('[data-count]').forEach((el) => {
@@ -110,7 +157,7 @@ const REPORTS = [['#/user/reports/referrals', 'My Referrals'], ['#/user/reports/
 const ADMIN_LINKS = [['#/admin', 'layout-dashboard', 'Dashboard'], ['#/admin/users', 'users', 'Users'], ['#/admin/orders', 'credit-card', 'Payments'],
   ['#/admin/commissions', 'percent', 'Commissions'], ['#/admin/withdrawals', 'banknote', 'Withdrawals'], ['#/admin/packages', 'package', 'Packages'],
   ['#/admin/courses', 'book-open', 'Courses'], ['#/admin/content', 'layout-list', 'Member Content'], ['#/admin/reviews', 'star', 'Reviews'],
-  ['#/admin/settings', 'settings', 'Settings'], ['#/user/dashboard', 'user', 'My User Panel']];
+  ['#/admin/website', 'pencil-ruler', 'Website Editor'], ['#/admin/emails', 'mail', 'Emails'], ['#/admin/settings', 'settings', 'Settings'], ['#/user/dashboard', 'user', 'My User Panel']];
 
 export function panelPage(area, body) {
   const path = location.hash.split('?')[0] || '#/';
@@ -130,10 +177,11 @@ export function panelPage(area, body) {
     <button class="logout" id="logout" style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:#dc2626;padding:10px 14px;font:500 14px Poppins,sans-serif;cursor:pointer;margin-top:10px"><i data-lucide="log-out"></i>Log out</button></aside>
   <div class="content"><div class="topbar"><button class="side-toggle" id="sidebtn" aria-label="Menu"><i data-lucide="menu"></i></button>
     <span class="muted small">${area === 'admin' ? 'Admin panel' : 'Member area'}</span>
-    <div class="me"><a href="#/" class="muted small" style="margin-right:8px">View site</a><span class="hide-m">${e(me.name)}</span><div class="av">${e((me.name || '?')[0].toUpperCase())}</div></div></div>
+    <div class="me">${themeBtn()}<a href="#/" class="muted small" style="margin:0 8px">View site</a><span class="hide-m">${e(me.name)}</span><a href="#/user/profile" title="My profile">${avatar(me, 'av')}</a></div></div>
   <main class="main">${body}</main></div></div>`;
 }
 export function afterPanel() {
+  wireTheme();
   if (!beat) { heartbeat(); beat = setInterval(heartbeat, 60e3); }
   const lo = document.getElementById('logout');
   if (lo) lo.onclick = async () => { await sb.auth.signOut(); S.me = null; S.session = null; go('#/'); };
