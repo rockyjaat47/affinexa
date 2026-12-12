@@ -252,6 +252,10 @@ export async function pay({ id }) {
   if (!order) return message('Not found', 'Order not found.');
   if (order.status === 'paid') { go('#/user/dashboard'); return null; }
   const pk = S.packages.find((p) => p.id === order.package_id) || {};
+  // Came back after paying (browser closed / verification missed)? Ask Razorpay first.
+  if (order.gateway_order_id && await q(sb.rpc('sync_payment', { p_order: order.id })).catch(() => false)) {
+    await loadMe(); toast('Payment received! Your package is active.'); go('#/user/dashboard'); return null;
+  }
   let info;
   try { info = await q(sb.rpc('start_payment', { p_order: order.id })); } catch (err) { return message('Payment unavailable', errMsg(err)); }
   return P(`<div class="wrap" style="padding:70px 22px"><div class="card center" style="max-width:520px;margin:0 auto;padding:36px;border-radius:22px">
@@ -275,7 +279,8 @@ export async function pay({ id }) {
         prefill: { name: S.me.name, email: S.me.email, contact: S.me.phone }, theme: { color: '#6d28d9' },
         handler: async (r) => {
           document.getElementById('msg').textContent = 'Verifying payment…';
-          const ok = await q(sb.rpc('verify_payment', { p_order: order.id, p_payment_id: r.razorpay_payment_id, p_signature: r.razorpay_signature })).catch(() => false);
+          const ok = await q(sb.rpc('verify_payment', { p_order: order.id, p_payment_id: r.razorpay_payment_id, p_signature: r.razorpay_signature })).catch(() => false)
+            || await q(sb.rpc('sync_payment', { p_order: order.id })).catch(() => false);
           if (ok) await done(); else document.getElementById('msg').textContent = 'Payment could not be verified. If money was deducted, contact support with payment ID ' + r.razorpay_payment_id;
         },
       }).open();

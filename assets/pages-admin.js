@@ -82,9 +82,20 @@ export async function orders(_, query) {
   const st = query.get('status') || 'paid';
   const [{ m }, rows] = await Promise.all([people(), q(sb.from('orders').select('*').eq('status', st).order('id', { ascending: false }).limit(500))]);
   return A(`<h1>Payments</h1><div class="tabs">${['paid', 'created', 'failed'].map((s) => `<a class="${s === st ? 'on' : ''}" href="#/admin/orders?status=${s}">${s === 'created' ? 'Started' : s}</a>`).join('')}</div>
-  ${!rows.length ? empty('credit-card', 'No orders.') : `<div class="tbl"><table><tr><th>#</th><th>Date</th><th>User</th><th>Package</th><th>Type</th><th>Amount</th><th>Referrer</th><th>Payment ID</th></tr>
+  ${!rows.length ? empty('credit-card', 'No orders.') : `<div class="tbl"><table><tr><th>#</th><th>Date</th><th>User</th><th>Package</th><th>Type</th><th>Amount</th><th>Referrer</th><th>Payment ID</th>${st !== 'paid' ? '<th></th>' : ''}</tr>
   ${rows.map((o) => `<tr><td>${o.id}</td><td class="small">${dt(o.paid_at || o.created_at)}</td><td><a href="#/admin/user/${o.user_id}">${who(m, o.user_id)}</a></td><td>${e(pkgName(o.package_id))}</td>
-  <td>${o.type}</td><td><b>${inr(o.amount)}</b></td><td class="small">${who(m, o.ref_user_id)}</td><td class="small">${e(o.gateway_payment_id || '')}</td></tr>`).join('')}</table></div>`}`);
+  <td>${o.type}</td><td><b>${inr(o.amount)}</b></td><td class="small">${who(m, o.ref_user_id)}</td><td class="small">${e(o.gateway_payment_id || o.gateway_order_id || '')}</td>
+  ${st !== 'paid' ? `<td>${o.gateway_order_id ? `<button class="btn sm sync" data-id="${o.id}">Check Razorpay</button>` : '<span class="small muted">not sent to Razorpay</span>'}</td>` : ''}</tr>`).join('')}</table></div>`}
+  ${st !== 'paid' ? '<p class="small muted">If a member says money was deducted but the package is not active, click <b>Check Razorpay</b>. If Razorpay shows the payment as captured, the package is activated and commission is credited automatically.</p>' : ''}`, () => {
+    document.querySelectorAll('.sync').forEach((b) => (b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Checking…';
+      try {
+        const ok = await q(sb.rpc('sync_payment', { p_order: Number(b.dataset.id) }));
+        if (ok) { toast('Payment found — package activated.'); go('#/admin/orders?status=paid'); }
+        else { toast('No captured payment on Razorpay for this order.', 'error'); b.disabled = false; b.textContent = 'Check Razorpay'; }
+      } catch (err) { toast(errMsg(err), 'error'); b.disabled = false; b.textContent = 'Check Razorpay'; }
+    }));
+  });
 }
 export async function commissions() {
   const [{ m }, rows] = await Promise.all([people(), q(sb.from('commissions').select('*').order('id', { ascending: false }).limit(500))]);
