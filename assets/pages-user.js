@@ -1,26 +1,30 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme } from './core.js?v=6';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme, lang } from './core.js?v=7';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const U = (html, after) => ({ layout: 'user', html, after });
 const wallet = async () => { const w = await q(sb.rpc('wallet')); return { ...w, available: w.earned - w.withdrawn - w.pending }; };
 const stat = (cls, val, label, link) => `<div class="stat ${cls}"><div><b>${val}</b><span>${label}</span></div>${link ? `<a class="lnk" href="${link}">View details <span>›</span></a>` : ''}</div>`;
+// Nobody earns more than the commission of their own package (same rule as the database).
+const myCut = (p, k) => (S.me.role === 'admin' ? p[k] || 0 : Math.min(p[k] || 0, S.myPkg?.[k] || 0));
 const refLink = (pkg) => `${SITE}#/checkout?${pkg ? 'pkg=' + pkg + '&' : ''}ref=${S.me.ref_code}`;
 
 // ---------------- Dashboard ----------------
 export async function dashboard(_, query) {
   const days = query.get('days') === '30' ? 30 : 7;
-  const [com, w, team, tg] = await Promise.all([q(sb.rpc('my_commissions')), wallet(), q(sb.rpc('my_referrals')), contentOf('target').catch(() => [])]);
+  const [com, w, team, tg, of] = await Promise.all([q(sb.rpc('my_commissions')), wallet(), q(sb.rpc('my_referrals')), contentOf('target').catch(() => []), contentOf('offer').catch(() => [])]);
+  const liveO = of.filter((o) => o.image_url && (!o.ends_at || new Date(o.ends_at) >= new Date()));
   const liveT = tg.find((t) => t.image_url && (!t.starts_at || new Date(t.starts_at) <= new Date()) && (!t.ends_at || new Date(t.ends_at) >= new Date()));
   const since = (d) => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime() - (d - 1) * 864e5; };
   const sum = (d) => com.filter((c) => new Date(c.created_at).getTime() >= since(d)).reduce((a, c) => a + c.amount, 0);
   const chart = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(Date.now() - i * 864e5); const key = d.toDateString();
-    chart.push({ l: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), s: com.filter((c) => new Date(c.created_at).toDateString() === key).reduce((a, c) => a + c.amount, 0) });
+    chart.push({ l: d.toLocaleDateString(lang() + '-IN', { numberingSystem: 'latn', day: 'numeric', month: 'short' }), s: com.filter((c) => new Date(c.created_at).toDateString() === key).reduce((a, c) => a + c.amount, 0) });
   }
   const me = S.me;
   return U(`<div class="profile-card"><span class="ribbon">${e(S.myPkg?.name)} Package</span><a href="#/user/profile" title="Change photo">${avatar(me, 'pav')}</a>
     <div><h2>${e(me.name)}</h2><div class="id">ID: ${e(me.ref_code)} <input type="hidden" id="myid" value="${e(me.ref_code)}"><button class="copy-mini" data-copy="myid" title="Copy"><i data-lucide="copy"></i></button></div></div></div>
+  ${liveO.map((o) => `<a href="#/user/offers" class="offer-strip" title="${e(o.title)}"><img src="${e(o.image_url)}" alt="${e(o.title)}"></a>`).join('')}
   ${liveT ? `<a href="#/user/earning-target" class="card" style="display:block;padding:0;overflow:hidden;margin-bottom:20px" title="${e(liveT.title)}"><img src="${e(liveT.image_url)}" alt="${e(liveT.title)}" style="display:block;width:100%;aspect-ratio:16/5;object-fit:cover"></a>` : ''}
   <div class="grid g4">${stat('s1', inr(sum(1)) + ' /-', "Today's revenue", '#/user/earnings')}${stat('s2', inr(sum(7)) + ' /-', '7 days revenue', '#/user/earnings')}
     ${stat('s3', inr(sum(30)) + ' /-', '30 days revenue', '#/user/earnings')}${stat('s4', inr(w.earned) + ' /-', 'All time revenue', '#/user/earnings')}</div>
@@ -72,12 +76,14 @@ export function links() {
     ${shareRow(refLink(), 'Learn practical skills online')}</div>
   <h3 style="margin:28px 0 12px">Package Links <span class="badge">${activePackages().length}</span></h3>
   <div style="display:grid;gap:12px">${activePackages().map((p) => `<div class="link-card"><div class="l"><div class="sw banner ${bclass(p)}" style="aspect-ratio:1;padding:0;display:grid;place-items:center"><i data-lucide="${picon(p)}" style="position:relative;z-index:1"></i></div>
-    <div><b>${e(p.name)} Package</b><div class="small muted">Direct package link · active <span class="acc">${inr(p.commission)}</span>${p.passive_commission ? ` · passive <span class="acc">${inr(p.passive_commission)}</span>` : ''}</div></div></div>
+    <div><b>${e(p.name)} Package</b><div class="small muted"><span>You earn: active</span> <b class="acc">${inr(myCut(p, 'commission'))}</b>${p.passive_commission ? ` · <span>passive</span> <b class="acc">${inr(myCut(p, 'passive_commission'))}</b>` : ''}</div>
+      ${myCut(p, 'commission') < p.commission ? `<a class="small" href="#/user/upgrade"><span>Upgrade to earn</span> ${inr(p.commission)}</a>` : ''}</div></div>
     <div class="copy"><input id="l${p.id}" readonly value="${e(refLink(p.id))}"><button class="btn sm" data-copy="l${p.id}"><i data-lucide="copy"></i>Copy Link</button></div>
     ${shareRow(refLink(p.id), `${p.name} Package — ${inr(p.price)}`)}</div>`).join('')}</div>
   <div class="card" style="margin-top:20px"><h3 style="margin-top:0">How you earn</h3>
     <p class="small" style="margin:0 0 6px"><span class="badge lv-active">Active</span> When someone buys through <b>your</b> link, you get the active commission.</p>
-    <p class="small" style="margin:0"><span class="badge lv-passive">Passive</span> When a member <b>you referred</b> sells a package with their link, you also get the passive commission.</p></div>`, () => {
+    <p class="small" style="margin:0"><span class="badge lv-passive">Passive</span> When a member <b>you referred</b> sells a package with their link, you also get the passive commission.</p>
+    <p class="small" style="margin:6px 0 0">You can earn up to the commission of your own package. If you sell a higher package, you get the commission of the package you own. Upgrade to earn more.</p></div>`, () => {
     document.querySelectorAll('[data-share]').forEach((b) => (b.onclick = async () => {
       const url = b.dataset.share, title = b.dataset.title;
       if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch { /* closed */ } return; }
@@ -165,12 +171,20 @@ export async function referrals() {
   ${rows.map((r) => `<tr><td><b>${e(r.name)}</b></td><td class="small">${e(r.email)}</td><td>${r.status === 'pending' ? '—' : e(r.pkg)}</td><td class="small">${dt(r.created_at, false)}</td>
   <td><span class="badge ${r.status}">${r.status === 'pending' ? 'Not paid' : r.status}</span></td><td class="right acc"><b>${inr(r.earned)}</b></td></tr>`).join('')}</table></div>`}`);
 }
-export async function leaderboard(_, query) {
-  const range = ['week', 'month', 'all'].includes(query.get('range')) ? query.get('range') : 'month';
-  const top = await q(sb.rpc('leaderboard', { p_days: { week: 7, month: 30, all: 36500 }[range] }));
-  return U(`<h1>Leaderboard</h1><div class="tabs"><a class="${range === 'week' ? 'on' : ''}" href="#/user/leaderboard?range=week">This week</a><a class="${range === 'month' ? 'on' : ''}" href="#/user/leaderboard?range=month">30 days</a><a class="${range === 'all' ? 'on' : ''}" href="#/user/leaderboard?range=all">All time</a></div>
-  ${!top.length ? empty('trophy', 'No sales in this period yet.') : `<div class="tbl"><table><tr><th>#</th><th>Name</th><th>Sales</th><th class="right">Earned</th></tr>
-  ${top.map((t, i) => `<tr><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${e(t.name)}</td><td>${t.sales}</td><td class="right">${inr(t.total)}</td></tr>`).join('')}</table></div>`}`);
+const tick = (t) => (t.verified ? '<svg class="tick" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#2f9bf0" d="M12 1.6l2.6 2 3.3-.3 1.1 3.1 2.9 1.6-.6 3.2 1.4 3-2.4 2.3-.3 3.3-3.3.6L14.5 23 12 21.4 9.5 23l-2.200-2.600-3.300-.6-.3-3.300-2.400-2.300 1.400-3-.6-3.200L5 6.400l1.100-3.100 3.300.3z"/><path fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M8 12.300l2.800 2.800L16.200 9.500"/></svg>' : '');
+const board = (title, top) => {
+  const pod = (i) => {
+    const t = top[i]; if (!t) return '<div class="pod"></div>';
+    return `<div class="pod p${i + 1}">${i === 0 ? '<div class="crown" aria-hidden="true">👑</div>' : ''}<div class="ring">${avatar(t, 'lb-av')}<span class="pos">${['1st', '2nd', '3rd'][i]}</span></div>
+      <div class="who2"><span class="nm" title="${e(t.name)}" translate="no">${e((t.name || '—').trim().split(/\s+/)[0])}</span>${tick(t)}</div><b class="amt">${inr(t.total)}</b>${t.me ? '<span class="you">You</span>' : ''}</div>`;
+  };
+  return `<section class="lb"><h2><i data-lucide="trophy"></i><span>${title}</span></h2>
+    ${!top.length ? '<p class="muted center lb-none">No sales in this period yet.</p>' : `<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div>
+    ${top.length > 3 ? `<ol class="lb-list" start="4">${top.slice(3).map((t, i) => `<li class="${t.me ? 'me' : ''}"><span class="n">${i + 4}</span>${avatar(t, 'lb-av sm')}<span class="nm" translate="no">${e(t.name)}</span>${tick(t)}${t.me ? '<span class="you">You</span>' : ''}<b class="amt">${inr(t.total)}</b></li>`).join('')}</ol>` : ''}`}</section>`;
+};
+export async function leaderboard() {
+  const [d1, d7, d30, all] = await Promise.all([1, 7, 30, 36500].map((d) => q(sb.rpc('leaderboard', { p_days: d }))));
+  return U(`<h1>Leaderboard</h1><div class="lb-wrap">${board("Today's leaderboard", d1)}${board('Last 7 days leaderboard', d7)}${board('Last 30 days leaderboard', d30)}${board('All time leaderboard', all)}</div>`);
 }
 
 // ---------------- Money ----------------
@@ -237,7 +251,7 @@ export async function profile() {
   <form class="card" id="f-photo" style="margin-bottom:20px"><h3 style="margin-top:0">Profile photo</h3>
     <div class="avatar-edit"><div class="big" id="av-prev">${me.avatar_url ? `<img src="${e(me.avatar_url)}" alt="">` : e((me.name || '?')[0].toUpperCase())}</div>
       <div style="flex:1;min-width:220px"><input name="file" id="av-file" type="file" accept="image/jpeg,image/png,image/webp">
-        <p class="hint">JPG, PNG or WebP, up to 2 MB. A square photo of your face looks best. Your sponsor and team can see it.</p>
+        <p class="hint">JPG, PNG or WebP, up to 2 MB. A square photo of your face looks best. Your sponsor, team and members viewing the leaderboard can see it.</p>
         <div class="row" style="margin-top:10px"><button class="btn sm" name="a" value="save"><i data-lucide="upload"></i>Upload photo</button>${me.avatar_url ? '<button class="btn sm ghost" name="a" value="remove">Remove</button>' : ''}</div></div></div></form>
   <div class="grid g2">
   <form class="card" id="f-prof"><h3 style="margin-top:0">Edit details</h3>${f('name', 'Name')}<label>Email</label><input value="${e(me.email)}" disabled>${f('phone', 'Mobile')}
@@ -297,8 +311,8 @@ export async function webinars() {
 export async function offers() {
   const items = (await contentOf('offer')).filter((o) => !o.ends_at || new Date(o.ends_at) >= new Date());
   return U(`<h1>Live Offers</h1><p class="muted">Limited-time offers for members.</p>
-  ${!items.length ? empty('tag', 'No offer found!') : `<div class="grid g2">${items.map((o) => `<div class="card" style="background:radial-gradient(400px 160px at 100% 0,rgba(109,40,217,.10),transparent 70%),#fff">
-    <div class="row between"><span class="badge">Live offer</span>${o.ends_at ? `<span class="date-chip"><i data-lucide="clock"></i>Ends ${dt(o.ends_at)}</span>` : ''}</div>
+  ${!items.length ? empty('tag', 'No offer found!') : `<div class="grid g2">${items.map((o) => `<div class="card" style="background:radial-gradient(400px 160px at 100% 0,rgba(109,40,217,.10),transparent 70%),var(--card)${o.image_url ? ';padding-top:0;overflow:hidden' : ''}">
+    ${o.image_url ? `<img class="card-banner" src="${e(o.image_url)}" alt="${e(o.title)}">` : ''}<div class="row between"><span class="badge">Live offer</span>${o.ends_at ? `<span class="date-chip"><i data-lucide="clock"></i>Ends ${dt(o.ends_at)}</span>` : ''}</div>
     <h3 style="margin:14px 0 6px;font-size:20px">${e(o.title)}</h3><p class="muted" style="white-space:pre-line">${e(o.body)}</p>
     ${o.url ? `<a class="btn sm" href="${e(o.url)}" target="_blank" rel="noopener">View details <i data-lucide="arrow-right"></i></a>` : ''}</div>`).join('')}</div>`}`);
 }
@@ -313,7 +327,7 @@ export async function targets() {
   });
   return U(`<h1>Earning Target</h1><p class="muted">Hit the target with your direct sales in the given period and win the reward.</p>
   ${!rows.length ? empty('target', 'No target running right now.') : `<div class="grid g2">${rows.map((t) => `<div class="card"${t.image_url ? ' style="padding-top:0;overflow:hidden"' : ''}>
-    ${t.image_url ? `<img src="${e(t.image_url)}" alt="${e(t.title)}" style="display:block;width:calc(100% + 48px);max-width:none;margin:0 -24px 18px;aspect-ratio:16/7;object-fit:cover">` : ''}
+    ${t.image_url ? `<img class="card-banner" src="${e(t.image_url)}" alt="${e(t.title)}">` : ''}
     <div class="row between"><span class="badge ${t.state === 'live' ? 'active' : t.state === 'ended' ? 'failed' : 'pending'}">${t.state === 'live' ? 'Live' : t.state === 'ended' ? 'Ended' : 'Starts soon'}</span>
       ${t.target && t.done >= t.target ? '<span class="badge active">🎉 Target achieved</span>' : ''}</div>
     <h3 style="margin:14px 0 4px;font-size:20px">${e(t.title)}</h3><p class="muted" style="margin:0 0 14px">${e(t.body)}</p>

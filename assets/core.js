@@ -1,5 +1,5 @@
 // Shared state, Supabase client, helpers and layouts
-import { TEXT } from './site-text.js?v=6';
+import { TEXT } from './site-text.js?v=7';
 const cfg = window.AFX_CONFIG || {};
 export const configured = !!(cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR-'));
 export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
@@ -7,10 +7,36 @@ export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cf
 export const S = { session: null, me: null, settings: {}, packages: [], myPkg: null };
 export const SITE = location.origin + location.pathname.replace(/index\.html$/, '');
 
+// ---------- language (English / Marathi / Hindi) ----------
+export const LANGS = { en: 'English', mr: 'मराठी', hi: 'हिंदी' };
+let pack = null; // lang.js, loaded only when it is needed
+export const isAdminArea = () => /^#\/admin/.test(location.hash);
+export const lang = () => { const l = document.documentElement.lang; return LANGS[l] ? l : 'en'; };
+const loc = () => (lang() === 'en' || isAdminArea() ? 'en-IN' : lang() + '-IN');
+export async function loadLang() { if (lang() !== 'en' && !pack) pack = await import('./lang.js?v=7').catch(() => null); }
+async function setLang(l) {
+  document.documentElement.lang = l;
+  try { localStorage.setItem('afx_lang', l); } catch (_) {}
+  await loadLang(); window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+export const tr = (s) => (pack && lang() !== 'en' ? pack.translate(s, lang()) : s);
+// Translate text, placeholders and tooltips on the page. The admin panel stays in English.
+const ATTRS = ['placeholder', 'title', 'aria-label'];
+export function translateDom(root) {
+  if (!pack || lang() === 'en' || isAdminArea()) return;
+  const skip = (el) => el && el.closest('[translate=no],script,style,textarea');
+  if (root.nodeType === 3) { if (!skip(root.parentElement)) { const n = tr(root.data); if (n !== root.data) root.data = n; } return; }
+  if (root.nodeType !== 1 || skip(root)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const t = w.currentNode; if (!t.data.trim() || skip(t.parentElement)) continue; const n = tr(t.data); if (n !== t.data) t.data = n; }
+  [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')].forEach((el) => ATTRS.forEach((a) => { const v = el.getAttribute(a); if (v && !skip(el)) { const n = tr(v); if (n !== v) el.setAttribute(a, n); } }));
+}
+export const langBtn = () => `<label class="lang-btn" translate="no" title="Language / भाषा"><i data-lucide="languages"></i><span>${{ en: 'EN', mr: 'मरा', hi: 'हिं' }[lang()]}</span><select data-lang aria-label="Language / भाषा">${Object.entries(LANGS).map(([k, l]) => `<option value="${k}" ${k === lang() ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+
 // ---------- helpers ----------
 export const e = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
-export const dt = (s, withTime = true) => (s ? new Date(s).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}) }) : '—');
+export const dt = (s, withTime = true) => (s ? new Date(s).toLocaleString(loc(), { timeZone: 'Asia/Kolkata', numberingSystem: 'latn', day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}) }) : '—');
 export const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
 export const PKG_ICONS = ['palette', 'trending-up', 'mic', 'megaphone', 'sparkles', 'wallet', 'cpu'];
@@ -26,7 +52,14 @@ export const errMsg = (err) => (err && (err.message || err.error_description)) |
 // Website text that admins can edit (Admin → Website). Empty setting = built-in default text.
 const fill = (t) => String(t).replace(/\{site\}/g, S.settings.site_name || 'Affinexa').replace(/\{email\}/g, S.settings.support_email || '').replace(/\{phone\}/g, S.settings.support_phone || '');
 export const edited = (key) => { const v = S.settings['txt_' + key]; return v != null && String(v).trim() !== ''; };
-export const T = (key, def) => fill(edited(key) ? S.settings['txt_' + key] : (def ?? TEXT[key] ?? ''));
+export const T = (key, def) => {
+  const l = isAdminArea() ? 'en' : lang(), own = l !== 'en' && S.settings[`txt_${l}_${key}`];
+  if (own && String(own).trim()) return fill(own);
+  if (edited(key)) return fill(S.settings['txt_' + key]);
+  return fill((l !== 'en' && pack && pack.SITE_TEXT[l][key]) || (def ?? TEXT[key] ?? ''));
+};
+// Translated heading where [word] is shown in the accent colour.
+export const TH = (s) => e(tr(s)).replace(/\[([^\]]+)\]/g, '<span class="acc">$1</span>');
 // Escaped text where [word] is shown in the accent colour.
 export const H = (key) => e(T(key)).replace(/\[([^\]]+)\]/g, '<span class="acc">$1</span>');
 // Plain text → safe HTML: blank line = new paragraph, "## Heading" = heading, "- item" = bullet.
@@ -58,6 +91,7 @@ export async function uploadImage(bucket, folder, file, maxMB) {
 export const theme = () => document.documentElement.getAttribute('data-theme') || 'light';
 export const themeBtn = () => `<button class="theme-btn" data-theme-toggle type="button" aria-label="Switch light / dark mode" title="Light / dark mode"><i data-lucide="moon" class="moon"></i><i data-lucide="sun" class="sun"></i></button>`;
 function wireTheme() {
+  document.querySelectorAll('[data-lang]').forEach((s) => (s.onchange = () => setLang(s.value)));
   document.querySelectorAll('[data-theme-toggle]').forEach((b) => (b.onclick = () => {
     const next = theme() === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
@@ -87,7 +121,8 @@ export async function q(promise) { const { data, error } = await promise; if (er
 export async function loadBase() {
   const [st, pk] = await Promise.all([q(sb.from('settings').select('key,value')), q(sb.from('packages').select('*').order('sort'))]);
   S.settings = Object.fromEntries(st.map((r) => [r.key, r.value]));
-  S.packages = pk;
+  // Names like "Premium Package" are shown as "Premium", because the site adds the word Package itself.
+  S.packages = pk.map((p) => ({ ...p, name: p.name.replace(/\s+package$/i, '') || p.name }));
 }
 export async function loadMe() {
   const { data } = await sb.auth.getSession();
@@ -114,7 +149,7 @@ export function publicPage(body) {
       <div class="dd"><span>Courses <i data-lucide="chevron-down" style="width:15px;height:15px"></i></span>
         <div class="drop"><div>${activePackages().map((p) => `<a href="#/package/${p.id}">${e(p.name)} Package</a>`).join('')}</div></div></div>
       <a href="#/contact">Contact</a></nav>
-    <div class="nav-cta">${themeBtn()}${me ? `<a class="btn sm" href="${me.role === 'admin' ? '#/admin' : '#/user/dashboard'}"><i data-lucide="layout-dashboard"></i> Dashboard</a>`
+    <div class="nav-cta">${langBtn()}${themeBtn()}${me ? `<a class="btn sm" href="${me.role === 'admin' ? '#/admin' : '#/user/dashboard'}"><i data-lucide="layout-dashboard"></i> Dashboard</a>`
       : `<a href="#/login">Login</a><a class="btn sm" href="#/checkout">Sign Up</a>`}
       <button class="burger" id="burger" aria-label="Menu"><i data-lucide="menu"></i></button></div>
   </div></header>
@@ -177,7 +212,7 @@ export function panelPage(area, body) {
     <button class="logout" id="logout" style="display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:#dc2626;padding:10px 14px;font:500 14px Poppins,sans-serif;cursor:pointer;margin-top:10px"><i data-lucide="log-out"></i>Log out</button></aside>
   <div class="content"><div class="topbar"><button class="side-toggle" id="sidebtn" aria-label="Menu"><i data-lucide="menu"></i></button>
     <span class="muted small">${area === 'admin' ? 'Admin panel' : 'Member area'}</span>
-    <div class="me">${themeBtn()}<a href="#/" class="muted small" style="margin:0 8px">View site</a><span class="hide-m">${e(me.name)}</span><a href="#/user/profile" title="My profile">${avatar(me, 'av')}</a></div></div>
+    <div class="me">${area === 'admin' ? '' : langBtn()}${themeBtn()}<a href="#/" class="muted small hide-m" style="margin:0 8px">View site</a><span class="hide-m" translate="no">${e(me.name)}</span><a href="#/user/profile" title="My profile">${avatar(me, 'av')}</a></div></div>
   <main class="main">${body}</main></div></div>`;
 }
 export function afterPanel() {
@@ -186,7 +221,10 @@ export function afterPanel() {
   const lo = document.getElementById('logout');
   if (lo) lo.onclick = async () => { await sb.auth.signOut(); S.me = null; S.session = null; go('#/'); };
   const sbtn = document.getElementById('sidebtn');
-  if (sbtn) sbtn.onclick = () => document.getElementById('side').classList.toggle('open');
+  const side = document.getElementById('side');
+  if (sbtn) sbtn.onclick = (ev) => { ev.stopPropagation(); side.classList.toggle('open'); };
+  const content = document.querySelector('.panel .content');
+  if (content) content.onclick = () => side.classList.remove('open'); // tap outside closes the menu
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
     const i = document.getElementById(b.dataset.copy);
     navigator.clipboard.writeText(i.value); const t = b.innerHTML; b.textContent = 'Copied!'; setTimeout(() => { b.innerHTML = t; icons(); }, 1200);

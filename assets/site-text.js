@@ -45,7 +45,7 @@ Can I upgrade later?
 Yes. Upgrade to any higher package from your dashboard by paying only the price difference.
 
 How does the affiliate program work?
-Every member gets a referral code and links. When someone buys through your link you earn the active commission for that package. When a member you referred makes a sale, you also earn a smaller passive commission.
+Every member gets a referral code and links. When someone buys through your link you earn the active commission for that package. When a member you referred makes a sale, you also earn a smaller passive commission. You can earn up to the commission of your own package.
 
 How do I withdraw my earnings?
 Add your UPI ID or bank details in your profile and send a withdrawal request. Our team processes it manually.`,
@@ -71,7 +71,7 @@ By creating an account you agree to these terms. You must give correct details a
 After successful payment you get access to the courses of your package and lower packages for as long as the platform runs. Content is for your personal learning; sharing, downloading or reselling it is not allowed.
 
 ## 3. Affiliate program
-Members can share referral links. When a buyer pays through your link you earn the active commission for that package. When a member you referred makes a sale, you earn the passive commission for that package. Commission is credited only after the buyer's payment is confirmed. Earnings depend entirely on your own effort; no income is promised or guaranteed. Spam, false claims or misleading promotion will lead to account suspension and loss of unpaid commission.
+Members can share referral links. When a buyer pays through your link you earn the active commission for that package. When a member you referred makes a sale, you earn the passive commission for that package. Commission is limited to that of your own package: if you sell a higher package than yours, you get the commission of the package you own and the company keeps the rest. Commission is credited only after the buyer's payment is confirmed. Earnings depend entirely on your own effort; no income is promised or guaranteed. Spam, false claims or misleading promotion will lead to account suspension and loss of unpaid commission.
 
 ## 4. Payouts
 Withdrawals are processed manually to the UPI or bank account in your profile, subject to the minimum amount and applicable taxes (TDS where required).
@@ -85,7 +85,7 @@ Name, email, mobile number, profile photo (if you add one), payment references a
 To run your account, deliver courses, process payments and commissions, and email you about your account (welcome, payments, password changes, payouts). Payments are processed by Razorpay; we do not store card details.
 
 ## Sharing
-Your name, photo, email, phone, package and join date are visible to the member who referred you. We do not sell your data.
+Your name, photo, email, phone, package and join date are visible to the member who referred you. If you appear on the leaderboard, other members see your name, photo and commission total. We do not sell your data.
 
 ## Contact
 To update or delete your data, write to {email}.`,

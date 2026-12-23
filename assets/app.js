@@ -1,7 +1,7 @@
-import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel } from './core.js?v=6';
-import * as pub from './pages-public.js?v=6';
-import * as usr from './pages-user.js?v=6';
-import * as adm from './pages-admin.js?v=6';
+import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel, loadLang, translateDom } from './core.js?v=7';
+import * as pub from './pages-public.js?v=7';
+import * as usr from './pages-user.js?v=7';
+import * as adm from './pages-admin.js?v=7';
 
 const app = document.getElementById('app');
 
@@ -71,6 +71,7 @@ function show(out) {
   if (out.layout === 'public') app.innerHTML = publicPage(out.html);
   else app.innerHTML = panelPage(out.layout, out.html);
   window.scrollTo(0, 0);
+  translateDom(app);
   icons();
   if (out.layout === 'public') afterPublic(); else afterPanel();
   if (out.after) Promise.resolve(out.after()).then(icons).catch((err) => toast(errMsg(err), 'error'));
@@ -91,6 +92,9 @@ async function start() {
   sb.auth.onAuthStateChange((ev) => {
     if (ev === 'PASSWORD_RECOVERY') { recovering = true; setTimeout(() => go('#/reset'), 0); }
   });
+  await loadLang();
+  // Text added later (toasts, button states, messages) is translated as it appears.
+  new MutationObserver((ms) => ms.forEach((m) => (m.type === 'characterData' ? translateDom(m.target) : m.addedNodes.forEach(translateDom)))).observe(document.body, { childList: true, subtree: true, characterData: true });
   try { await loadBase(); } catch (err) { app.innerHTML = `<div class="loading"><div>Could not reach the server: ${e(errMsg(err))}</div></div>`; return; }
   await sb.auth.getSession(); // waits for the client to finish reading any token in the URL
 

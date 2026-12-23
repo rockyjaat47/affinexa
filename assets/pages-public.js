@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, rich, edited } from './core.js?v=6';
+import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited } from './core.js?v=7';
 
 const P = (html, after) => ({ layout: 'public', html, after });
 
@@ -38,6 +38,8 @@ export async function home() {
 </div>
 <div class="marquee"><div class="track">${[0, 1].map(() => strip.map((t, i) => `<span><i data-lucide="${STRIP_ICONS[i % STRIP_ICONS.length]}"></i>${e(t.toUpperCase())}</span>`).join('')).join('')}</div></div></div>
 
+${st.offer_image && st.offer_on !== 'false' ? `<div class="wrap offer-home">${/^https:\/\//.test(st.offer_link || '') || /^#\//.test(st.offer_link || '') ? `<a href="${e(st.offer_link)}">` : '<a href="#/checkout">'}<img src="${e(st.offer_image)}" alt="Offer"></a></div>` : ''}
+
 <section><div class="wrap">
   <div class="sec-title"><span class="eyebrow">${e(T('why_eyebrow'))}</span><h2>${H('why_title')}</h2><p>${e(T('why_sub'))}</p></div>
   <div class="grid g3">${feat(1, 'presentation')}${feat(2, 'layers')}${feat(3, 'award')}</div></div></section>
@@ -53,7 +55,7 @@ export async function home() {
 <section><div class="wrap">
   <div class="sec-title"><span class="eyebrow">Our impact</span><h2>${H('impact_title')}</h2></div>
   <div class="impact">
-    <div><div class="ico"><i data-lucide="users"></i></div><b data-count="${stats.students}">0+</b><div class="lbl">Learners Enrolled</div><div class="sub">and growing every week</div></div>
+    <div><div class="ico"><i data-lucide="users"></i></div><b data-count="${stats.students + (parseInt(st.learners_extra, 10) || 0)}">0+</b><div class="lbl">Learners Enrolled</div><div class="sub">and growing every week</div></div>
     <div><div class="ico"><i data-lucide="book-open"></i></div><b data-count="${stats.courses}">0+</b><div class="lbl">Courses</div><div class="sub">updated regularly</div></div>
     <div><div class="ico"><i data-lucide="play-circle"></i></div><b data-count="${stats.lessons}">0+</b><div class="lbl">Video Lessons</div><div class="sub">watch any time</div></div>
     <div><div class="ico"><i data-lucide="package"></i></div><b data-count="${stats.packages}">0+</b><div class="lbl">Packages</div><div class="sub">for every budget</div></div>
@@ -138,7 +140,7 @@ export async function afterLogin() {
 }
 
 export function login() {
-  return P(`<div class="auth">${authLeft('Sign in', 'Welcome back to your <span class="acc">learning journey</span>', 'Continue your courses, check your earnings and share your links.')}
+  return P(`<div class="auth">${authLeft('Sign in', TH('Welcome back to your [learning journey]'), 'Continue your courses, check your earnings and share your links.')}
   <div class="formside"><form class="form" id="f-login"><span class="eyebrow">Account</span><h2>Sign in</h2><p class="muted small" style="margin:0">Welcome back! Please enter your details.</p>
     <label for="em">Email address</label><div class="inp"><i data-lucide="mail"></i><input id="em" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
     <label for="pw">Password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"></div>
@@ -153,7 +155,7 @@ export function login() {
   });
 }
 export function forgot() {
-  return P(`<div class="auth">${authLeft('Reset', 'Forgot your <span class="acc">password?</span>', "Enter your email and we'll send you a link to set a new password.")}
+  return P(`<div class="auth">${authLeft('Reset', TH('Forgot your [password?]'), "Enter your email and we'll send you a link to set a new password.")}
   <div class="formside"><form class="form" id="f-forgot"><span class="eyebrow">Account</span><h2>Reset password</h2>
     <label for="em">Email address</label><div class="inp"><i data-lucide="mail"></i><input id="em" name="email" type="email" required placeholder="you@example.com"></div>
     <button class="btn block" style="margin-top:20px">Send reset link</button><p class="small muted center"><a href="#/login">Back to sign in</a></p></form></div></div>`, () => {
@@ -164,7 +166,7 @@ export function forgot() {
   });
 }
 export function reset() {
-  return P(`<div class="auth">${authLeft('Reset', 'Set a new <span class="acc">password</span>', 'Choose a strong password you have not used before.')}
+  return P(`<div class="auth">${authLeft('Reset', TH('Set a new [password]'), 'Choose a strong password you have not used before.')}
   <div class="formside"><form class="form" id="f-reset"><h2>New password</h2>
     <label for="pw">New password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" minlength="6" required autocomplete="new-password"></div>
     <button class="btn block" style="margin-top:20px">Save password</button></form></div></div>`, () => {
@@ -185,7 +187,7 @@ export async function checkout(_, query) {
   const refName = ref ? await q(sb.rpc('referrer_name', { p_code: ref })).catch(() => null) : null;
   const opts = pk.map((p) => `<option value="${p.id}" data-price="${p.price}" ${sel && p.id === sel.id ? 'selected' : ''}>${e(p.name)} Package — ${inr(p.price)}</option>`).join('');
   const pending = S.me && S.me.status === 'pending';
-  return P(`<div class="auth">${authLeft('Sign up', 'Start your <span class="acc">learning journey</span> today', 'Create your account, pick a package and get instant access after payment.')}
+  return P(`<div class="auth">${authLeft('Sign up', TH('Start your [learning journey] today'), 'Create your account, pick a package and get instant access after payment.')}
   <div class="formside"><form class="form" id="f-checkout"><span class="eyebrow">Checkout</span>
     <h2>${pending ? 'Complete your enrollment' : 'Create your account'}</h2><p class="muted small" style="margin:0">${pending ? `Signed in as ${e(S.me.email)}. Pick your package and pay.` : 'Fill your details and continue to secure payment.'}</p>
     <label for="pkg">Package</label><div class="inp"><i data-lucide="package"></i><select name="package_id" id="pkg">${opts}</select></div>
