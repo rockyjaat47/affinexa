@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme, lang } from './core.js?v=7';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme, lang } from './core.js?v=8';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const U = (html, after) => ({ layout: 'user', html, after });
@@ -43,7 +43,7 @@ export async function dashboard(_, query) {
     ${!com.length ? '<p class="muted" style="margin:0">No sales yet. Share your <a href="#/user/affiliate-links">affiliate links</a> to start earning.</p>'
       : `<div class="tbl"><table><tr><th>Date</th><th>Buyer</th><th>Package</th><th>Kind</th><th class="right">Commission</th></tr>${com.slice(0, 5).map((r) => `<tr><td>${dt(r.created_at, false)}</td><td>${e(r.buyer)}</td><td>${e(r.pkg)}</td><td>${lvl(r.level)}</td><td class="right acc"><b>${inr(r.amount)}</b></td></tr>`).join('')}</table></div>`}</div>`,
   async () => {
-    await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4');
     const ctx = document.getElementById('ch'); if (!ctx) return;
     const g = ctx.getContext('2d').createLinearGradient(0, 0, 0, 260); g.addColorStop(0, 'rgba(109,40,217,.28)'); g.addColorStop(1, 'rgba(109,40,217,0)');
     new window.Chart(ctx, { type: 'line', data: { labels: chart.map((x) => x.l), datasets: [{ data: chart.map((x) => x.s), borderColor: '#6d28d9', backgroundColor: g, fill: true, tension: 0.35, pointBackgroundColor: '#6d28d9' }] },
@@ -257,7 +257,7 @@ export async function profile() {
   <form class="card" id="f-prof"><h3 style="margin-top:0">Edit details</h3>${f('name', 'Name')}<label>Email</label><input value="${e(me.email)}" disabled>${f('phone', 'Mobile')}
     <h3>Payout details</h3><p class="small muted">Withdrawals go to UPI if set, otherwise bank.</p>${f('upi_id', 'UPI ID', 'name@upi')}${f('bank_name', 'Bank name')}${f('account_no', 'Account number')}${f('ifsc', 'IFSC')}
     <button class="btn" style="margin-top:16px">Save</button></form>
-  <form class="card" id="f-pw" style="align-self:start"><h3 style="margin-top:0">Change password</h3><label>New password</label><input name="next" type="password" minlength="6" required autocomplete="new-password">
+  <form class="card" id="f-pw" style="align-self:start"><h3 style="margin-top:0">Change password</h3><label>New password</label><input name="next" type="password" minlength="8" required autocomplete="new-password">
     <button class="btn" style="margin-top:16px">Change</button></form></div>`, () => {
     onSubmit('#f-prof', async (d) => {
       await q(sb.from('profiles').update({ name: d.name.trim() || me.name, phone: d.phone.trim(), upi_id: d.upi_id.trim(), bank_name: d.bank_name.trim(), account_no: d.account_no.trim(), ifsc: d.ifsc.trim().toUpperCase() }).eq('id', me.id));

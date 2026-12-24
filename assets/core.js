@@ -1,5 +1,5 @@
 // Shared state, Supabase client, helpers and layouts
-import { TEXT } from './site-text.js?v=7';
+import { TEXT } from './site-text.js?v=8';
 const cfg = window.AFX_CONFIG || {};
 export const configured = !!(cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR-'));
 export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
@@ -13,7 +13,7 @@ let pack = null; // lang.js, loaded only when it is needed
 export const isAdminArea = () => /^#\/admin/.test(location.hash);
 export const lang = () => { const l = document.documentElement.lang; return LANGS[l] ? l : 'en'; };
 const loc = () => (lang() === 'en' || isAdminArea() ? 'en-IN' : lang() + '-IN');
-export async function loadLang() { if (lang() !== 'en' && !pack) pack = await import('./lang.js?v=7').catch(() => null); }
+export async function loadLang() { if (lang() !== 'en' && !pack) pack = await import('./lang.js?v=8').catch(() => null); }
 async function setLang(l) {
   document.documentElement.lang = l;
   try { localStorage.setItem('afx_lang', l); } catch (_) {}
@@ -166,10 +166,14 @@ export function publicPage(body) {
       <div class="contact-line"><i data-lucide="mail"></i><a href="mailto:${e(st.support_email)}" style="padding:0">${e(st.support_email)}</a></div></div>
   </div><div class="bottom"><span>© ${new Date().getFullYear()} ${e(st.site_name)}. All rights reserved.</span><span>${e(T('footer_note'))}</span></div></div></footer>
   <a class="wa-float" href="https://wa.me/${e(st.whatsapp)}" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-lucide="message-circle"></i></a>
-  <a class="to-top" href="javascript:scrollTo(0,0)" aria-label="Back to top"><i data-lucide="arrow-up"></i></a>`;
+  <a class="to-top" href="#top" data-scroll="top" aria-label="Back to top"><i data-lucide="arrow-up"></i></a>`;
 }
 export function afterPublic() {
   wireTheme();
+  document.querySelectorAll('[data-scroll]').forEach((a) => (a.onclick = (ev) => {
+    ev.preventDefault();
+    if (a.dataset.scroll === 'top') window.scrollTo({ top: 0, behavior: 'smooth' }); else document.getElementById(a.dataset.scroll)?.scrollIntoView({ behavior: 'smooth' });
+  }));
   const b = document.getElementById('burger');
   if (b) b.onclick = () => document.getElementById('menu').classList.toggle('open');
   document.querySelectorAll('[data-count]').forEach((el) => {
@@ -237,4 +241,4 @@ export const seen = (ts) => (ts && Date.now() - new Date(ts).getTime() < 5 * 60e
 let beat = null;
 function heartbeat() { if (!S.me) return; sb.rpc('touch_seen').then(() => {}, () => {}); }
 export const empty = (icon, msg) => `<div class="empty"><div class="ico"><i data-lucide="${icon}"></i></div>${msg}</div>`;
-export const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+export const loadScript = (src, integrity) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; } s.onload = res; s.onerror = rej; document.head.appendChild(s); });

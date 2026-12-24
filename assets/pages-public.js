@@ -1,10 +1,9 @@
-import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited } from './core.js?v=7';
+import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited } from './core.js?v=8';
 
 const P = (html, after) => ({ layout: 'public', html, after });
 
 // ---------------- Home ----------------
 const STRIP_ICONS = ['play-circle', 'clipboard-check', 'link', 'smartphone', 'infinity', 'award', 'arrow-up-circle', 'shield-check', 'star', 'zap', 'users', 'target'];
-const scrollPk = "javascript:document.getElementById('packages').scrollIntoView({behavior:'smooth'})";
 function heroArt(st, stats) {
   const tiles = `<div class="tile t1"><i data-lucide="palette"></i></div><div class="tile t2"><i data-lucide="instagram"></i></div><div class="tile t3"><i data-lucide="youtube"></i></div>
     <div class="tile t4"><i data-lucide="bar-chart-3"></i></div><div class="tile t5"><i data-lucide="code-2"></i></div><div class="tile t6"><i data-lucide="bot"></i></div>`;
@@ -33,7 +32,7 @@ export async function home() {
   <div><span class="chip"><i class="dot"></i> ${e(T('hero_chip'))}</span>
     <h1>${H('hero_title')}</h1>
     <p class="lead">${e(T('hero_lead'))}</p>
-    <div class="ctas"><a class="btn" href="#/checkout">${e(T('hero_btn1'))} <i data-lucide="arrow-right"></i></a><a class="btn alt" href="${scrollPk}">${e(T('hero_btn2'))}</a></div></div>
+    <div class="ctas"><a class="btn" href="#/checkout">${e(T('hero_btn1'))} <i data-lucide="arrow-right"></i></a><a class="btn alt" href="#packages" data-scroll="packages">${e(T('hero_btn2'))}</a></div></div>
   ${heroArt(st, stats)}
 </div>
 <div class="marquee"><div class="track">${[0, 1].map(() => strip.map((t, i) => `<span><i data-lucide="${STRIP_ICONS[i % STRIP_ICONS.length]}"></i>${e(t.toUpperCase())}</span>`).join('')).join('')}</div></div></div>
@@ -62,7 +61,7 @@ ${st.offer_image && st.offer_on !== 'false' ? `<div class="wrap offer-home">${/^
   </div></div></section>
 
 <div class="band"><div class="wrap"><div><h2>${e(T('band_title'))}</h2><p>${e(T('band_text'))}</p></div>
-  <div class="row"><a class="btn" href="#/checkout">Enroll Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="${scrollPk}">${e(T('hero_btn2'))}</a></div></div></div>
+  <div class="row"><a class="btn" href="#/checkout">Enroll Now <i data-lucide="arrow-right"></i></a><a class="btn alt" href="#packages" data-scroll="packages">${e(T('hero_btn2'))}</a></div></div></div>
 
 <section><div class="wrap">
   <div class="sec-title"><span class="eyebrow">How it works</span><h2>${H('steps_title')}</h2><p>${e(T('steps_sub'))}</p></div>
@@ -168,7 +167,7 @@ export function forgot() {
 export function reset() {
   return P(`<div class="auth">${authLeft('Reset', TH('Set a new [password]'), 'Choose a strong password you have not used before.')}
   <div class="formside"><form class="form" id="f-reset"><h2>New password</h2>
-    <label for="pw">New password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" minlength="6" required autocomplete="new-password"></div>
+    <label for="pw">New password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
     <button class="btn block" style="margin-top:20px">Save password</button></form></div></div>`, () => {
     onSubmit('#f-reset', async (d) => {
       await q(sb.auth.updateUser({ password: d.password }));
@@ -195,17 +194,17 @@ export async function checkout(_, query) {
     <label for="nm">Full name</label><div class="inp"><i data-lucide="user"></i><input id="nm" name="name" required autocomplete="name" placeholder="Your full name"></div>
     <label for="em">Email address</label><div class="inp"><i data-lucide="mail"></i><input id="em" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
     <label for="ph">Mobile number</label><div class="inp"><i data-lucide="phone"></i><input id="ph" name="phone" inputmode="numeric" required placeholder="10-digit mobile" autocomplete="tel"></div>
-    <label for="pw">Create password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" minlength="6" required autocomplete="new-password" placeholder="At least 6 characters"></div>
+    <label for="pw">Create password</label><div class="inp"><i data-lucide="lock"></i><input id="pw" name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div>
     <label for="rc">Referral code <span class="muted small">(optional)</span></label><div class="inp"><i data-lucide="ticket"></i><input id="rc" name="ref_code" value="${e(ref)}" placeholder="e.g. AF-12345"></div>
     ${refName ? `<p class="small" style="margin:8px 0 0"><i data-lucide="badge-check" style="width:14px;height:14px;color:#16a34a;vertical-align:-2px"></i> Referred by <b>${e(refName)}</b></p>` : ''}`}
     <div class="summary row between"><span class="muted">Total payable</span><b id="total" style="font-size:22px" class="acc">${sel ? inr(sel.price) : ''}</b></div>
     <button class="btn block" style="margin-top:18px">Continue to payment <i data-lucide="arrow-right"></i></button>
-    ${pending ? '<p class="small muted center"><a href="javascript:void(0)" id="lo2">Use a different account</a></p>' : '<p class="small muted center" style="margin-bottom:0">Already have an account? <a href="#/login">Sign in</a> · By continuing you agree to our <a href="#/terms">Terms</a></p>'}
+    ${pending ? '<p class="small muted center"><a href="#/checkout" id="lo2">Use a different account</a></p>' : '<p class="small muted center" style="margin-bottom:0">Already have an account? <a href="#/login">Sign in</a> · By continuing you agree to our <a href="#/terms">Terms</a></p>'}
   </form></div></div>`, () => {
     const s = document.getElementById('pkg'), t = document.getElementById('total');
     s.onchange = () => (t.textContent = inr(s.selectedOptions[0].dataset.price));
     const lo2 = document.getElementById('lo2');
-    if (lo2) lo2.onclick = async () => { await sb.auth.signOut(); S.me = null; go('#/checkout'); };
+    if (lo2) lo2.onclick = async (ev) => { ev.preventDefault(); await sb.auth.signOut(); S.me = null; go('#/checkout'); };
     onSubmit('#f-checkout', async (d) => {
       if (!S.me) {
         const phone = String(d.phone || '').replace(/\D/g, '').slice(-10);

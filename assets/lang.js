@@ -115,7 +115,7 @@ Your full name | आपका पूरा नाम | तुमचे पूर
 Mobile number | मोबाइल नंबर | मोबाइल नंबर
 10-digit mobile | 10 अंकों का मोबाइल | 10 अंकी मोबाइल
 Create password | पासवर्ड बनाएं | पासवर्ड तयार करा
-At least 6 characters | कम से कम 6 अक्षर | किमान 6 अक्षरे
+At least 8 characters | कम से कम 8 अक्षर | किमान 8 अक्षरे
 Referral code | रेफरल कोड | रेफरल कोड
 (optional) | (वैकल्पिक) | (ऐच्छिक)
 e.g. AF-12345 | जैसे AF-12345 | उदा. AF-12345

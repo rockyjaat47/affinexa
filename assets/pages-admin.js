@@ -1,5 +1,5 @@
-import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=7';
-import { TEXT, EDITOR } from './site-text.js?v=7';
+import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=8';
+import { TEXT, EDITOR } from './site-text.js?v=8';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const A = (html, after) => ({ layout: 'admin', html, after });
@@ -333,7 +333,7 @@ export async function website(_, query) {
   const st = S.settings;
   const sec = EDITOR.find((x) => x.id === query.get('s')) || EDITOR[0];
   const L = ['hi', 'mr'].includes(query.get('l')) ? query.get('l') : 'en', pre = L === 'en' ? 'txt_' : `txt_${L}_`;
-  const base = L === 'en' ? TEXT : { ...TEXT, ...(await import('./lang.js?v=7')).SITE_TEXT[L] };
+  const base = L === 'en' ? TEXT : { ...TEXT, ...(await import('./lang.js?v=8')).SITE_TEXT[L] };
   const cur = (k) => (st[pre + k] != null && String(st[pre + k]).trim() !== '' ? st[pre + k] : base[k]);
   const field = ([k, label, kind]) => {
     const isEdited = st[pre + k] != null && String(st[pre + k]).trim() !== '';
@@ -410,11 +410,11 @@ export async function emails() {
   const st = S.settings;
   const [pay, log] = await Promise.all([q(sb.rpc('admin_payment_status')), q(sb.rpc('admin_email_log', { p_limit: 150 })).catch(() => [])]);
   const badge = (s) => `<span class="badge ${s === 'sent' ? 'active' : s === 'queued' ? 'pending' : 'failed'}">${e(s)}</span>`;
-  return A(`<h1>Emails</h1><p class="muted">Members get these emails automatically. Sign-up confirmation and password-reset links are sent by Supabase itself.</p>
+  return A(`<h1>Emails</h1><p class="muted">Members get these emails automatically. A security alert is also always sent when a member changes their UPI or bank details. Password-reset links are sent by Supabase (see step 4).</p>
   ${pay.has_resend ? '' : `<div class="flash error"><b>Emails are off</b> until you add a Resend API key below. Nothing is sent yet.</div>`}
   <div class="grid g2">
   <form class="card" id="f-mail"><h3 style="margin-top:0">Sending setup ${pay.has_resend ? '<span class="badge active">on</span>' : '<span class="badge failed">off</span>'}</h3>
-    <p class="small muted">Uses <b>Resend</b> (free: 3,000 emails/month). 1) Sign up at resend.com. 2) Domains → add <b>affinexa.courses</b> and add the DNS records it shows at your domain provider. 3) API Keys → create a key and paste it here. The key is stored privately and never sent to browsers.</p>
+    <p class="small muted">Uses <b>Resend</b> (free plan: 100 emails a day, 3,000 a month). 1) Sign up at resend.com. 2) Domains → add <b>affinexa.courses</b> and add the DNS records it shows at your domain provider. 3) API Keys → create a key with <b>Sending access</b> for this domain only and paste it here. 4) So that password-reset links also arrive reliably: Supabase → Authentication → Emails → SMTP Settings → host smtp.resend.com, port 465, username resend, password = the key. The key is stored privately and never sent to browsers.</p>
     <label>Resend API key</label><input name="key" type="password" autocomplete="off" placeholder="${pay.has_resend ? 'Saved — leave blank to keep' : 're_…'}">
     <label>From address</label><input name="mail_from" value="${e(st.mail_from)}" placeholder="${e(st.site_name || 'Affinexa')} <no-reply@affinexa.courses>">
     <p class="hint">Must use the domain you verified in Resend. Replies go to your support email (${e(st.support_email)}).</p>
@@ -425,7 +425,7 @@ export async function emails() {
   <h2>Recent emails</h2>
   ${!log.length ? empty('mail', 'No emails yet.') : `<div class="tbl"><table><tr><th>Time</th><th>To</th><th>Type</th><th>Subject</th><th>Status</th></tr>
   ${log.map((r) => `<tr><td class="small">${dt(r.created_at)}</td><td class="small">${e(r.to_email)}</td><td><span class="badge">${e(r.kind)}</span></td><td class="small">${e(r.subject)}</td><td>${badge(r.status)}</td></tr>`).join('')}</table></div>
-  <p class="small muted">"sent" = accepted by Resend. Delivery results are kept for about 6 hours; older ones stay "queued" here.</p>`}`, () => {
+  <p class="small muted">"sent" = accepted by Resend. If one failed, the reason from Resend is shown here. Welcome and alert emails are limited per hour to stop spam sign-ups.</p>`}`, () => {
     onSubmit('#f-mail', async (d, form, btn) => {
       if (btn?.value === 'test') { await q(sb.rpc('admin_test_email')); toast('Test email sent to ' + S.me.email + '. Check the list below in a few seconds.'); setTimeout(() => go('#/admin/emails'), 4000); return; }
       if (d.key.trim()) { if (!/^re_/.test(d.key.trim())) throw new Error('Resend API keys start with re_'); await q(sb.rpc('admin_set_secret', { p_key: 'resend_api_key', p_value: d.key.trim() })); }
