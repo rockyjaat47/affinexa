@@ -1,5 +1,5 @@
 // Shared state, Supabase client, helpers and layouts
-import { TEXT } from './site-text.js?v=8';
+import { TEXT } from './site-text.js?v=9';
 const cfg = window.AFX_CONFIG || {};
 export const configured = !!(cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes('YOUR-PROJECT') && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes('YOUR-'));
 export const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
@@ -13,7 +13,7 @@ let pack = null; // lang.js, loaded only when it is needed
 export const isAdminArea = () => /^#\/admin/.test(location.hash);
 export const lang = () => { const l = document.documentElement.lang; return LANGS[l] ? l : 'en'; };
 const loc = () => (lang() === 'en' || isAdminArea() ? 'en-IN' : lang() + '-IN');
-export async function loadLang() { if (lang() !== 'en' && !pack) pack = await import('./lang.js?v=8').catch(() => null); }
+export async function loadLang() { if (lang() !== 'en' && !pack) pack = await import('./lang.js?v=9').catch(() => null); }
 async function setLang(l) {
   document.documentElement.lang = l;
   try { localStorage.setItem('afx_lang', l); } catch (_) {}
@@ -251,11 +251,14 @@ export function track(event, data = {}) {
 export const gtmItem = (p) => [{ item_id: String(p.id), item_name: p.name + ' Package', price: p.price, quantity: 1 }];
 let lastPage = '';
 export function trackPage(path) {
-  if (!gtmId() || /^(admin|user|reset)(\/|$)/.test(path) || (S.me && S.me.role === 'admin')) { lastPage = ''; return; }
-  if (!window.google_tag_manager && !document.getElementById('gtm')) {
+  const off = !gtmId() || (S.me && S.me.role === 'admin');
+  // index.html loads the container early; this flag tells it to stay off for admins or when the ID is removed.
+  try { if (off) localStorage.setItem('afx_nogtm', '1'); else localStorage.removeItem('afx_nogtm'); } catch { /* storage blocked */ }
+  if (off || /^(admin|user|reset)(\/|$)/.test(path)) { lastPage = ''; return; }
+  if (!document.querySelector(`script[src*="gtm.js?id=${gtmId()}"]`)) {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
-    const s = document.createElement('script'); s.id = 'gtm'; s.async = true;
+    const s = document.createElement('script'); s.async = true;
     s.src = 'https://www.googletagmanager.com/gtm.js?id=' + gtmId(); document.head.appendChild(s);
   }
   const page = '/' + path.replace(/^pay\/.*/, 'pay');

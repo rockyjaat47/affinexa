@@ -1,5 +1,5 @@
-import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=8';
-import { TEXT, EDITOR } from './site-text.js?v=8';
+import { sb, S, SITE, e, inr, dt, onSubmit, q, toast, go, loadBase, empty, toLocalInput, fromLocalInput, errMsg, avatar, uploadImage, banner, T } from './core.js?v=9';
+import { TEXT, EDITOR } from './site-text.js?v=9';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const A = (html, after) => ({ layout: 'admin', html, after });
@@ -343,7 +343,7 @@ export async function website(_, query) {
   const st = S.settings;
   const sec = EDITOR.find((x) => x.id === query.get('s')) || EDITOR[0];
   const L = ['hi', 'mr'].includes(query.get('l')) ? query.get('l') : 'en', pre = L === 'en' ? 'txt_' : `txt_${L}_`;
-  const base = L === 'en' ? TEXT : { ...TEXT, ...(await import('./lang.js?v=8')).SITE_TEXT[L] };
+  const base = L === 'en' ? TEXT : { ...TEXT, ...(await import('./lang.js?v=9')).SITE_TEXT[L] };
   const cur = (k) => (st[pre + k] != null && String(st[pre + k]).trim() !== '' ? st[pre + k] : base[k]);
   const field = ([k, label, kind]) => {
     const isEdited = st[pre + k] != null && String(st[pre + k]).trim() !== '';

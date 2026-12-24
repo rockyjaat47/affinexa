@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited, track, gtmItem } from './core.js?v=8';
+import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited, track, gtmItem } from './core.js?v=9';
 
 const P = (html, after) => ({ layout: 'public', html, after });
 

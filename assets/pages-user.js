@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme, lang } from './core.js?v=8';
+import { sb, S, SITE, e, inr, dt, banner, bclass, picon, activePackages, onSubmit, q, toast, go, loadMe, loadScript, empty, ytId, toEmbed, errMsg, seen, avatar, uploadImage, theme, lang } from './core.js?v=9';
 const lvl = (l) => `<span class="badge lv-${l === 'passive' ? 'passive' : 'active'}">${l === 'passive' ? 'Passive' : 'Active'}</span>`;
 
 const U = (html, after) => ({ layout: 'user', html, after });

@@ -1,7 +1,7 @@
-import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel, loadLang, translateDom, trackPage } from './core.js?v=8';
-import * as pub from './pages-public.js?v=8';
-import * as usr from './pages-user.js?v=8';
-import * as adm from './pages-admin.js?v=8';
+import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel, loadLang, translateDom, trackPage } from './core.js?v=9';
+import * as pub from './pages-public.js?v=9';
+import * as usr from './pages-user.js?v=9';
+import * as adm from './pages-admin.js?v=9';
 
 const app = document.getElementById('app');
 
