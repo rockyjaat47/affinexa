@@ -1,4 +1,4 @@
-import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel, loadLang, translateDom } from './core.js?v=8';
+import { configured, sb, S, e, go, icons, toast, errMsg, loadBase, loadMe, publicPage, afterPublic, panelPage, afterPanel, loadLang, translateDom, trackPage } from './core.js?v=8';
 import * as pub from './pages-public.js?v=8';
 import * as usr from './pages-user.js?v=8';
 import * as adm from './pages-admin.js?v=8';
@@ -58,7 +58,7 @@ async function render() {
     }
     const out = await r.page(r.params, query);
     if (my !== seq || !out) return;
-    show(out);
+    show(out); trackPage(path);
   } catch (err) {
     if (my !== seq) return;
     console.error(err);

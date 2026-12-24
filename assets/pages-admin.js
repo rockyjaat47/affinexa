@@ -301,6 +301,10 @@ export async function settings() {
     <label>Key ID</label><input name="kid" value="${e(pay.key_id)}" placeholder="rzp_live_…">
     <label>Key secret ${pay.has_secret ? '<span class="badge active">saved</span>' : '<span class="badge failed">not set</span>'}</label><input name="ksec" type="password" placeholder="${pay.has_secret ? 'Leave blank to keep the saved secret' : 'Paste key secret'}" autocomplete="off">
     <button class="btn" style="margin-top:14px">Save keys</button></form>
+  <form class="card" id="f-gtm"><h3 style="margin-top:0">Google Tag Manager ${/^GTM-/.test(st.gtm_id || '') ? '<span class="badge active">on</span>' : '<span class="badge failed">off</span>'}</h3>
+    <p class="small muted">Create a Web container at tagmanager.google.com and paste its ID. Events sent: <b>spa_page_view, view_item, sign_up, begin_checkout, purchase</b>. Only public pages are measured, with no names, emails or phone numbers. For security, "Custom HTML" tags and "Custom JavaScript" variables do not run: use the built-in Google tags or gallery templates.</p>
+    <label>Container ID</label><input name="gtm_id" value="${e(st.gtm_id)}" placeholder="GTM-XXXXXXX">
+    <button class="btn" style="margin-top:14px">Save</button></form>
   <div class="card"><h3 style="margin-top:0">Moved</h3><p class="small muted" style="margin:0">Home page photo and all website text → <a href="#/admin/website">Website Editor</a>. Email setup → <a href="#/admin/emails">Emails</a>.</p></div>
   <div class="card"><h3 style="margin-top:0">Payment mode</h3>
     <p>Currently: ${st.demo_mode === 'true' ? '<span class="badge pending">DEMO — no real money</span>' : '<span class="badge active">LIVE — Razorpay</span>'}</p>
@@ -310,6 +314,12 @@ export async function settings() {
       if (d.min_withdrawal && !(Number(d.min_withdrawal) >= 0)) throw new Error('Minimum withdrawal must be a number.');
       await q(sb.from('settings').upsert(Object.entries(d).map(([key, value]) => ({ key, value: value.trim() }))));
       await loadBase(); toast('Settings saved.');
+    });
+    onSubmit('#f-gtm', async (d) => {
+      const id = d.gtm_id.trim().toUpperCase();
+      if (id && !/^GTM-[A-Z0-9]{4,12}$/.test(id)) throw new Error('The ID should look like GTM-XXXXXXX. (IDs starting with G- or AW- are added inside Tag Manager.)');
+      await q(sb.from('settings').upsert({ key: 'gtm_id', value: id }));
+      await loadBase(); toast(id ? 'Tag Manager is on.' : 'Tag Manager is off.'); go('#/admin/settings');
     });
     onSubmit('#f-rz', async (d) => {
       if (d.kid.trim() && !/^rzp_(test|live)_/.test(d.kid.trim())) throw new Error('Key ID should start with rzp_test_ or rzp_live_');

@@ -87,6 +87,9 @@ To run your account, deliver courses, process payments and commissions, and emai
 ## Sharing
 Your name, photo, email, phone, package and join date are visible to the member who referred you. If you appear on the leaderboard, other members see your name, photo and commission total. We do not sell your data.
 
+## Analytics
+Public pages may use Google Tag Manager and Google or Meta measurement tags, which can set cookies, to count visits, sign-ups and purchases. We do not send them your name, email, phone or payout details.
+
 ## Contact
 To update or delete your data, write to {email}.`,
   refund: `## Refunds

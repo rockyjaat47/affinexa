@@ -238,6 +238,31 @@ export function afterPanel() {
 export const seen = (ts) => (ts && Date.now() - new Date(ts).getTime() < 5 * 60e3
   ? '<span class="online">Online</span>'
   : `<span class="offline">${ts ? 'Last seen ' + dt(ts) : 'Offline'}</span>`);
+// ---------- Google Tag Manager ----------
+// Container ID comes from Admin → Settings. Only public pages (home, packages, sign-up, payment) are measured:
+// never the member or admin panel, and never names, emails, phones or addresses with private data in them.
+const gtmId = () => (/^GTM-[A-Z0-9]{4,12}$/.test(S.settings.gtm_id || '') ? S.settings.gtm_id : '');
+export function track(event, data = {}) {
+  if (!gtmId()) return;
+  window.dataLayer = window.dataLayer || [];
+  if (data.ecommerce) window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({ event, ...data });
+}
+export const gtmItem = (p) => [{ item_id: String(p.id), item_name: p.name + ' Package', price: p.price, quantity: 1 }];
+let lastPage = '';
+export function trackPage(path) {
+  if (!gtmId() || /^(admin|user|reset)(\/|$)/.test(path) || (S.me && S.me.role === 'admin')) { lastPage = ''; return; }
+  if (!window.google_tag_manager && !document.getElementById('gtm')) {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    const s = document.createElement('script'); s.id = 'gtm'; s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtm.js?id=' + gtmId(); document.head.appendChild(s);
+  }
+  const page = '/' + path.replace(/^pay\/.*/, 'pay');
+  if (page === lastPage) return;
+  lastPage = page; track('spa_page_view', { page_path: page, page_language: lang() });
+}
+
 let beat = null;
 function heartbeat() { if (!S.me) return; sb.rpc('touch_seen').then(() => {}, () => {}); }
 export const empty = (icon, msg) => `<div class="empty"><div class="ico"><i data-lucide="${icon}"></i></div>${msg}</div>`;

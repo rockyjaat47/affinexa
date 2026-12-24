@@ -1,4 +1,4 @@
-import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited } from './core.js?v=8';
+import { sb, S, SITE, e, inr, banner, activePackages, onSubmit, q, toast, go, loadMe, loadScript, errMsg, T, H, TH, rich, edited, track, gtmItem } from './core.js?v=8';
 
 const P = (html, after) => ({ layout: 'public', html, after });
 
@@ -84,6 +84,7 @@ ${reviews.length ? `<section style="padding-top:0"><div class="wrap"><div class=
 export async function pkg({ id }) {
   const p = activePackages().find((x) => String(x.id) === id);
   if (!p) return message('Not found', 'Package not found.');
+  setTimeout(() => track('view_item', { ecommerce: { currency: 'INR', value: p.price, items: gtmItem(p) } }), 0);
   const courses = await q(sb.from('courses').select('*').order('id'));
   const own = courses.filter((c) => c.package_id === p.id);
   const lower = activePackages().filter((x) => x.sort < p.sort).map((l) => ({ ...l, courses: courses.filter((c) => c.package_id === l.id) }));
@@ -214,6 +215,7 @@ export async function checkout(_, query) {
         const { data, error } = await sb.auth.signUp({ email: d.email.trim(), password: d.password,
           options: { emailRedirectTo: SITE, data: { name: d.name.trim(), phone, ref_code: refCode } } });
         if (error) throw new Error(/registered|exists/i.test(error.message) ? 'This email already has an account. Please sign in.' : error.message);
+        track('sign_up', { method: 'email' });
         if (!data.session) {
           sessionStorage.setItem('afx_next', '#/checkout?pkg=' + d.package_id);
           document.querySelector('.formside').innerHTML = `<div class="form center"><div class="ico" style="margin:0 auto 14px"><i data-lucide="mail-check"></i></div><h2>Check your email</h2>
@@ -229,6 +231,11 @@ export async function checkout(_, query) {
 }
 
 // ---------------- Payment ----------------
+// Tell Google Tag Manager about a payment the server has confirmed (once per order).
+function bought(order, pk) {
+  try { if (localStorage.getItem('afx_gtm_' + order.id)) return; localStorage.setItem('afx_gtm_' + order.id, '1'); } catch (_) {}
+  track('purchase', { ecommerce: { transaction_id: String(order.id), currency: 'INR', value: order.amount, items: gtmItem(pk) } });
+}
 export async function pay({ id }) {
   await loadMe();
   if (!S.me) { sessionStorage.setItem('afx_next', '#/pay/' + id); go('#/login'); return null; }
@@ -238,7 +245,7 @@ export async function pay({ id }) {
   const pk = S.packages.find((p) => p.id === order.package_id) || {};
   // Came back after paying (browser closed / verification missed)? Ask Razorpay first.
   if (order.gateway_order_id && await q(sb.rpc('sync_payment', { p_order: order.id })).catch(() => false)) {
-    await loadMe(); toast('Payment received! Your package is active.'); go('#/user/dashboard'); return null;
+    bought(order, pk); await loadMe(); toast('Payment received! Your package is active.'); go('#/user/dashboard'); return null;
   }
   let info;
   try { info = await q(sb.rpc('start_payment', { p_order: order.id })); } catch (err) { return message('Payment unavailable', errMsg(err)); }
@@ -250,12 +257,13 @@ export async function pay({ id }) {
       : `<button class="btn block" id="paybtn">Pay ${inr(order.amount)} securely</button><p class="small muted" id="msg">UPI · Cards · Netbanking · Wallets — powered by Razorpay</p>`}
   </div></div>`, () => {
     const btn = document.getElementById('paybtn');
-    const done = async () => { await loadMe(); toast('Payment successful! Your package is active.'); go('#/user/dashboard'); };
+    const done = async () => { if (info.mode !== 'demo') bought(order, pk); await loadMe(); toast('Payment successful! Your package is active.'); go('#/user/dashboard'); };
     if (info.mode === 'demo') {
       btn.onclick = async () => { btn.disabled = true; try { await q(sb.rpc('demo_pay', { p_order: order.id })); await done(); } catch (err) { toast(errMsg(err), 'error'); btn.disabled = false; } };
       return;
     }
     btn.onclick = async () => {
+      track('begin_checkout', { ecommerce: { currency: 'INR', value: order.amount, items: gtmItem(pk) } });
       await loadScript('https://checkout.razorpay.com/v1/checkout.js');
       new window.Razorpay({
         key: info.key, amount: info.amount, currency: 'INR', order_id: info.gateway_order_id,
